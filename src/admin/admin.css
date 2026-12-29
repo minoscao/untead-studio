@@ -57,14 +57,13 @@
 .ops .ops-danger { color: #a13d2c }
 .ops .ops-row { flex-wrap: wrap; gap: 12px }
 .ops .ops-spread { justify-content: space-between }
-.ops-loading, .ops-login section { display: grid; place-content: center }
-.ops-login { background: #fffefa; min-height: 100dvh; display: grid; grid-template-columns: minmax(460px,45%) 1fr }
-.ops-login section { width: min(100%,455px); margin: auto; padding: 42px; gap: 18px }
-.ops-login img { width: 124px; margin-bottom: 24px }
-.ops-login form { display: grid; gap: 22px }
-.ops-login p { margin-top: 0; font-size: 14px }
-.ops-login .ops-link { justify-content: center }
-.ops-login .ops-primary { min-height: 48px }
+.ops-loading, .ops-invite-page section { display: grid; place-content: center }
+.ops-invite-page { background: #fffefa; min-height: 100dvh; display: grid; grid-template-columns: minmax(460px,45%) 1fr }
+.ops-invite-page section { width: min(100%,455px); margin: auto; padding: 42px; gap: 18px }
+.ops-invite-page img { width: 124px; margin-bottom: 24px }
+.ops-invite-page p { margin-top: 0; font-size: 14px }
+.ops-invite-page .ops-link { justify-content: center }
+.ops-invite-page .ops-primary { min-height: 48px }
 .ops-photo { background: url('/images/hero.webp') 83% center / cover }
 .ops-shell { display: grid; grid-template-columns: 224px minmax(0,1fr) }
 .ops-side {
@@ -185,8 +184,8 @@
   .ops-title { margin-bottom: 16px }
 }
 @media(max-width:690px) {
-  .ops-login, .ops-columns { display: block }
-  .ops-login section { min-height: 95dvh; padding: 32px }
+  .ops-invite-page, .ops-columns { display: block }
+  .ops-invite-page section { min-height: 95dvh; padding: 32px }
   .ops-selectors { grid-template-columns: 1fr 1fr }
   .ops-row.ops-meta { gap: 5px 16px }
   .ops-meta b { width: 100% }

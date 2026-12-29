@@ -17,6 +17,8 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { SkuEditor, Inventory } from './CatalogEditor'
+import { AccountHeader, SignInPanel } from '../SignIn'
+import { useLanguage } from '../useLanguage'
 import './admin.css'
 
 // Invitation links are one-use. Consume only after the recipient confirms, never on a page view.
@@ -72,15 +74,72 @@ function CopyBox({ label, value }) {
   )
 }
 
-function SignIn({ busy, notice, token, run, onCancel, accessKey, onSaved }) {
+function AdminLogin({ busy, message, run }) {
   const [key, setKey] = useState('')
+  const { cn, setCn, l } = useLanguage('zh')
+  const title = l('Admin sign in', '管理员登录')
+  useEffect(() => {
+    document.title = title + ' · untea’d'
+  }, [title])
+  const englishError =
+    message?.status === 401
+      ? 'Check your administrator access key.'
+      : message?.status === 429
+        ? 'Too many attempts. Please try again later.'
+        : 'We couldn’t reach the admin service. Please try again.'
   return (
-    <main className="ops-login">
+    <div className="customer-account">
+      <AccountHeader l={l} cn={cn} toggle={setCn} />
+      <SignInPanel l={l} admin>
+        <form
+          className="account-form"
+          aria-busy={busy}
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (key.trim()) run('login', { key: key.trim() })
+          }}
+        >
+          <div className="account-intro">
+            <h2>{title}</h2>
+            <p>
+              {l(
+                'Invited administrators use a personal access key to manage pricing and stock.',
+                '仅限受邀管理员使用个人密钥登录，管理商品定价和库存。',
+              )}
+            </p>
+          </div>
+          <fieldset disabled={busy}>
+            <label>
+              {l('Admin access key', '管理员登录密钥')}
+              <input
+                type="password"
+                name="adminKey"
+                autoComplete="section-admin current-password"
+                required
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+              />
+            </label>
+            {message?.error && <p role="alert">{l(englishError, message.text)}</p>}
+            <button type="submit" disabled={!key.trim()} className="btn primary">
+              <Key size={18} />
+              {busy ? l('Signing in…', '登录中…') : l('Open admin workspace', '登录工作台')}
+            </button>
+          </fieldset>
+        </form>
+      </SignInPanel>
+    </div>
+  )
+}
+
+function Invitation({ busy, notice, token, run, onCancel, accessKey, onSaved }) {
+  return (
+    <main className="ops-invite-page">
       <section>
         <a href="/">
           <img src="/images/logo.png" alt="untea’d" />
         </a>
-        <h1>{accessKey ? '保存登录密钥' : token ? '接受管理员邀请' : '管理工作台'}</h1>
+        <h1>{accessKey ? '保存登录密钥' : '接受管理员邀请'}</h1>
         {accessKey ? (
           <>
             <p>已开通管理员权限。登录密钥只显示一次，请存入密码管理器，下次登录时使用。</p>
@@ -89,7 +148,7 @@ function SignIn({ busy, notice, token, run, onCancel, accessKey, onSaved }) {
               已保存，进入工作台 <ArrowRight />
             </button>
           </>
-        ) : token ? (
+        ) : (
           <>
             <p>受邀管理员可以修改商品售价、库存与成本。确认后将使用本次邀请登录，链接随即失效。</p>
             {notice}
@@ -100,30 +159,6 @@ function SignIn({ busy, notice, token, run, onCancel, accessKey, onSaved }) {
               改用密钥登录
             </button>
           </>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              run('login', { key: key.trim() })
-            }}
-          >
-            <p>仅向受邀管理员开放。首次使用请向所有者索取邀请链接。</p>
-            <label>
-              登录密钥
-              <input
-                type="password"
-                autoComplete="current-password"
-                required
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-              />
-            </label>
-            {notice}
-            <button type="submit" disabled={busy || !key.trim()} className="ops-btn ops-primary">
-              <Key />
-              登录工作台
-            </button>
-          </form>
         )}
         <a href="/" className="ops-link">
           返回定制网站 <ArrowUpRight />
@@ -272,6 +307,7 @@ export default function Admin() {
       if (status !== 401 || action || data) {
         setMessage({
           error: true,
+          status,
           conflict: status === 409 && action === 'save',
           text: status ? error.message : '连接失败，请检查网络后重试。',
         })
@@ -284,10 +320,14 @@ export default function Admin() {
   }
 
   useEffect(() => {
-    document.documentElement.lang = 'zh-CN'
-    document.title = '管理工作台 · untea’d'
     if (!initialInvite) run()
   }, [])
+  useEffect(() => {
+    if (data || token) {
+      document.documentElement.lang = 'zh-CN'
+      document.title = '管理工作台 · untea’d'
+    }
+  }, [data, token])
   useEffect(() => {
     if (dirty) setMessage((current) => (current?.error ? current : null))
   }, [dirty])
@@ -330,10 +370,11 @@ export default function Admin() {
         正在验证访问权限…
       </div>
     )
+  if (!data && !token && !accessKey) return <AdminLogin {...{ busy, message, run }} />
   if (!data || accessKey)
     return (
       <div className="ops">
-        <SignIn
+        <Invitation
           {...{ busy, token, accessKey, notice, run }}
           onCancel={() => {
             setToken(null)

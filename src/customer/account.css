@@ -61,6 +61,41 @@
   object-fit: cover;
   object-position: 25% center;
 }
+.ops-login > img {
+  object-position: 84% center;
+}
+.login-panel {
+  width: 100%;
+  min-width: 0;
+}
+.login-roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 28px;
+  padding: 4px;
+  background: #eff1eb;
+  border-radius: 12px;
+}
+.login-roles a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 8px;
+}
+.login-roles a:hover {
+  color: var(--green);
+  background: #fffefa;
+}
+.login-roles a[aria-current='page'] {
+  background: var(--green);
+  color: white;
+}
 .account-form {
   font-family: var(--sans);
   color: var(--ink);
@@ -412,8 +447,15 @@ dialog .account-form .account-intro h2 {
     object-position: center 49%;
     border-radius: 12px;
   }
-  .account-access .account-form {
-    width: 100%;
+  .login-roles {
+    margin-bottom: 20px;
+  }
+  .login-roles a {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .ops-login > img {
+    object-position: 85% 58%;
   }
   .order-list li {
     grid-template-columns: min(28vw, 136px) minmax(0, 1fr);

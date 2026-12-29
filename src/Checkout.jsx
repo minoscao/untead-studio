@@ -312,7 +312,7 @@ export default function Checkout({ d, l, close, finish, prefill }) {
             ) : (
               <>
                 <button className="checkout-login" type="button" onClick={login} disabled={busy || loading}>
-                  {l('Sign in or create an account', '登录或注册客户账户')} <ArrowRight size={16} />
+                  {l('Customer sign in or registration', '客户登录或注册')} <ArrowRight size={16} />
                 </button>
                 <span>
                   {l(

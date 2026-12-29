@@ -28,6 +28,8 @@ import { PublicCatalog, standard, VariantFields, useCatalog } from './PublicCata
 import { Artwork } from './Artwork'
 import { CustomerProvider, useCustomer, orderAsset } from './customer/session'
 import Account from './customer/Account'
+import { LoginLinks } from './SignIn'
+import { useLanguage } from './useLanguage'
 import { listDrafts, deleteDraft, getDraft, saveDraft } from './storage'
 import Studio from './Studio'
 import { Packaging, QuickQuote, planFor } from './Catalogue'
@@ -35,7 +37,7 @@ import { Modal, IconButton, Logo } from './ui'
 const slugs = ['packaging', 'templates', 'how', 'pricing', 'faq']
 function Header({ l, cn, toggle, open, openQuote }) {
   const { user } = useCustomer()
-  const accountLink = user ? l('My orders', '我的订单') : l('Sign in', '登录')
+  const accountLink = user ? l('My account', '我的账户') : l('Sign in', '登录')
   const [menu, setMenu] = useState('')
   const ref = useRef(null)
   useEffect(() => {
@@ -156,10 +158,27 @@ function Header({ l, cn, toggle, open, openQuote }) {
             <FolderOpen size={22} />
             <span>{l('My designs', '我的设计')}</span>
           </button>
-          <a className="customer-link" href="/account" title={accountLink} aria-label={accountLink}>
-            <UserCircle size={23} weight={user ? 'fill' : 'regular'} />
-            <span>{accountLink}</span>
-          </a>
+          <div
+            className="account-nav"
+            onBlur={(e) => {
+              if (menu === 'account' && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+                setMenu('')
+            }}
+          >
+            <button
+              className="customer-link"
+              aria-expanded={menu === 'account'}
+              aria-controls={menu === 'account' ? 'account-menu' : undefined}
+              title={accountLink}
+              aria-label={accountLink}
+              onClick={() => switchMenu('account')}
+            >
+              <UserCircle size={23} weight={user ? 'fill' : 'regular'} />
+              <span>{accountLink}</span>
+              <CaretDown size={12} />
+            </button>
+            {menu === 'account' && <LoginLinks l={l} signedIn={!!user} />}
+          </div>
           <button
             className="quick-estimate"
             aria-haspopup="dialog"
@@ -562,26 +581,16 @@ function App() {
   const owner = user?.id
   const ownerRef = useRef()
   ownerRef.current = owner
-  const [cn, setCn] = useState(() => {
-    try {
-      return localStorage.getItem('language') === 'zh'
-    } catch {
-      return false
-    }
-  })
+  const { cn, setCn, l } = useLanguage()
   const [plans, setPlans] = useState({})
   const [drafts, show] = useState(false)
   const [session, open] = useState(null)
-  const l = (en, zh) => (cn ? zh : en)
   useEffect(() => {
-    document.documentElement.lang = cn ? 'zh-CN' : 'en-AU'
-    try {
-      localStorage.setItem('language', cn ? 'zh' : 'en')
-    } catch {
-      /* Preference is optional in private mode. */
-    }
-    document.title = l('untea’d — Custom tea capsules', 'untea’d — 定制品牌胶囊茶')
-  }, [cn])
+    document.title =
+      accountPage && !session
+        ? (user ? l('My orders', '我的订单') : l('Customer sign in', '客户登录')) + ' · untea’d'
+        : l('untea’d — Custom tea capsules', 'untea’d — 定制品牌胶囊茶')
+  }, [cn, session, user])
   const changedAccount = session?.owner && session.owner !== owner
   useEffect(() => {
     if (changedAccount) {
@@ -709,14 +718,7 @@ function App() {
       close={() => history.back()}
     />
   ) : accountPage ? (
-    <Account
-      l={l}
-      cn={cn}
-      toggle={setCn}
-      home={() => location.assign('/')}
-      start={start}
-      onReorder={reorder}
-    />
+    <Account l={l} cn={cn} toggle={setCn} start={start} onReorder={reorder} />
   ) : (
     <div id="top">
       <Home {...{ cn, l, start, plans, setPlans, toggle: setCn, open: () => show(true) }} />

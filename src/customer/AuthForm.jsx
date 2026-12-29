@@ -93,7 +93,7 @@ export function AuthForm({ l, onSuccess, change = false }) {
     <form className="account-form" onSubmit={submit} aria-busy={busy}>
       {!change && (
         <div className="account-intro">
-          <h2>{join ? l('Create your account', '注册客户账户') : l('Welcome back', '欢迎回来')}</h2>
+          <h2>{join ? l('Create customer account', '注册客户账户') : l('Customer sign in', '客户登录')}</h2>
           <p>
             {join
               ? l(

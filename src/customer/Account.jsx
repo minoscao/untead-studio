@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowClockwise, Globe, Key, Package, Plus, SignOut } from '@phosphor-icons/react'
-import { Logo, Modal } from '../ui'
+import { ArrowClockwise, Key, Package, Plus, SignOut } from '@phosphor-icons/react'
+import { Modal } from '../ui'
+import { AccountHeader, SignInPanel } from '../SignIn'
 import { colours, flavours, products } from '../data'
 import { fmt, price } from '../commerce'
 import { useCatalog } from '../PublicCatalog'
@@ -305,23 +306,11 @@ function Profile({ l, start, onReorder }) {
   )
 }
 
-export default function Account({ l, cn, toggle, home, start, onReorder }) {
+export default function Account({ l, cn, toggle, start, onReorder }) {
   const { user, loading, error, refresh } = useCustomer()
   return (
     <div className="customer-account">
-      <header>
-        <div className="wrap">
-          <Logo action={home} />
-          <button aria-label={l('简体中文', 'English')} onClick={() => toggle(!cn)}>
-            <Globe size={19} />
-            {l('中文', 'EN')}
-          </button>
-          <button onClick={() => home()}>
-            <ArrowLeft size={18} />
-            {l('Home', '首页')}
-          </button>
-        </div>
-      </header>
+      <AccountHeader {...{ l, cn, toggle }} />
       {user ? (
         <Profile key={user.id} {...{ l, start, onReorder }} />
       ) : loading ? (
@@ -331,10 +320,9 @@ export default function Account({ l, cn, toggle, home, start, onReorder }) {
       ) : error ? (
         <Retry l={l} retry={() => refresh()} />
       ) : (
-        <main className="account-access">
-          <img src="/images/347.jpg" alt="" />
+        <SignInPanel l={l}>
           <AuthForm l={l} />
-        </main>
+        </SignInPanel>
       )}
     </div>
   )
