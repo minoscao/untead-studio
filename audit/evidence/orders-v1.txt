@@ -1,0 +1,9 @@
+{
+  imageLayers: [ 'used.png' ],
+  sent: [ 'used.png', 'discarded.png' ],
+  saved: [ 'used.png', 'discarded.png' ],
+  requests: 2,
+  distinctRequestIDs: 2,
+  orders: 2,
+  restored: false
+}

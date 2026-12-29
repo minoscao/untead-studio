@@ -1,0 +1,10 @@
+v1 text rule {"missed":["left arc","right arc","slit front","slit back","long latin","long chinese","white on white","same ink"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+complete {"missed":[],"falseAlarms":[],"pixels":[0,0,0,0,0,0,255,255],"templateAlerts":[]}
+minus inset {"missed":["left trim","rotated trim"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus arcs {"missed":["left arc","right arc"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus holes and slit {"missed":["slit front","slit back","peg","round hole"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus strip {"missed":["blister","inside blister"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus width {"missed":["long latin","long chinese"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus ink {"missed":["white on white","same ink"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+front only {"missed":["rotated trim","right arc","slit back","round hole","inside blister","long chinese","same ink"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus opacity reset {"missed":[],"falseAlarms":[],"pixels":[0,0,217,0,0,0,255,255],"templateAlerts":[]}

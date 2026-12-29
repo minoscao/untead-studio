@@ -1,0 +1,21 @@
+{
+  "v1": {
+    "format": 3,
+    "quantity": 6,
+    "estimate": 6
+  },
+  "templates": 8,
+  "uploadClicks": 1,
+  "noShortcutClicks": 4,
+  "process1440": 1,
+  "priceNames1440": 1,
+  "overflow1440": 0,
+  "keyboard390": false,
+  "process390": 1,
+  "priceNames390": 0,
+  "overflow390": 0,
+  "keyboard320": false,
+  "process320": 1,
+  "priceNames320": 0,
+  "overflow320": 4
+}

@@ -1,0 +1,65 @@
+{
+  "backPanel": {
+    "v1": [
+      0,
+      0
+    ]
+  },
+  "storageFailure": {
+    "v1": [
+      0
+    ]
+  },
+  "pageIdentity": {
+    "v1": [
+      1,
+      1
+    ]
+  },
+  "renderIsolation": {
+    "v1": [
+      0
+    ]
+  },
+  "independentChoices": {
+    "v1": [
+      0,
+      0
+    ]
+  },
+  "undo": {
+    "v1": [
+      0,
+      1
+    ]
+  },
+  "blank": {
+    "v1": [
+      0
+    ]
+  },
+  "switches": {
+    "v1": [
+      0,
+      0
+    ]
+  },
+  "recovery": {
+    "v1": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "smallRun": {
+    "v1": [
+      0
+    ]
+  },
+  "paper": {
+    "v1": [
+      0
+    ]
+  }
+}

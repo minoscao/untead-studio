@@ -1,0 +1,32 @@
+{
+  "current": {
+    "format": 6,
+    "quantity": 6,
+    "estimate": 6
+  },
+  "?family": {
+    "format": 3,
+    "quantity": 6,
+    "estimate": 6
+  },
+  "?quantity": {
+    "format": 6,
+    "quantity": 0,
+    "estimate": 0
+  },
+  "templates": 8,
+  "templates?template": 4,
+  "uploadClicks": 1,
+  "noShortcutClicks": 4,
+  "process1440": 4,
+  "priceNames1440": 5,
+  "overflow1440": 0,
+  "keyboard390": true,
+  "process390": 4,
+  "priceNames390": 5,
+  "overflow390": 0,
+  "keyboard320": true,
+  "process320": 4,
+  "priceNames320": 5,
+  "overflow320": 0
+}

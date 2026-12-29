@@ -1,0 +1,118 @@
+{
+  "backPanel": {
+    "full": [
+      1,
+      1
+    ],
+    "panelOrder": [
+      0,
+      0
+    ]
+  },
+  "storageFailure": {
+    "full": [
+      1
+    ],
+    "guardExit": [
+      0
+    ]
+  },
+  "pageIdentity": {
+    "full": [
+      1,
+      1
+    ],
+    "perLayerPage": [
+      0,
+      1
+    ]
+  },
+  "renderIsolation": {
+    "full": [
+      1
+    ],
+    "isolateRender": [
+      0
+    ]
+  },
+  "independentChoices": {
+    "full": [
+      1,
+      1
+    ],
+    "templateColour": [
+      0,
+      1
+    ],
+    "keepLibrary": [
+      1,
+      0
+    ]
+  },
+  "undo": {
+    "full": [
+      1,
+      1
+    ],
+    "keyedUndo": [
+      0,
+      1
+    ],
+    "typingMerge": [
+      1,
+      0
+    ]
+  },
+  "blank": {
+    "full": [
+      1
+    ],
+    "ignoreWhitespace": [
+      0
+    ]
+  },
+  "switches": {
+    "full": [
+      1,
+      1
+    ],
+    "keepTea": [
+      0,
+      1
+    ],
+    "sideLossCheck": [
+      1,
+      0
+    ]
+  },
+  "recovery": {
+    "full": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "slowDraft": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "smallRun": {
+    "full": [
+      1
+    ],
+    "quoteDisclosure": [
+      0
+    ]
+  },
+  "paper": {
+    "full": [
+      1
+    ],
+    "quoteDisclosure": [
+      0
+    ]
+  }
+}

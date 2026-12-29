@@ -1,0 +1,148 @@
+$ pnpm run build && pnpm run test && pnpm run test:browser && pnpm run test:ablation
+$ vite build
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 4590 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                       0.78 kB │ gzip:   0.45 kB
+dist/assets/dm-sans-extra-wght-normal-C8QhzAqN.woff2                  8.82 kB
+dist/assets/newsreader-extra-standard-normal-3Y0GWhed.woff2          13.27 kB
+dist/assets/newsreader-extra-standard-italic-P6Vvy10C.woff2          16.06 kB
+dist/assets/dm-sans-latin-ext-wght-normal-B9sJhHgp.woff2             17.04 kB
+dist/assets/newsreader-vietnamese-standard-normal-D5HVKHcW.woff2     26.96 kB
+dist/assets/newsreader-vietnamese-standard-italic-igMsB39K.woff2     27.59 kB
+dist/assets/dm-sans-latin-wght-normal-DZLx6dj7.woff2                 35.51 kB
+dist/assets/newsreader-latin-ext-standard-normal-CzgWZRbS.woff2      85.25 kB
+dist/assets/newsreader-latin-ext-standard-italic-8VXUid7T.woff2      94.46 kB
+dist/assets/newsreader-latin-standard-normal-D38HFczc.woff2         138.66 kB
+dist/assets/newsreader-latin-standard-italic-BFLuzrn2.woff2         154.67 kB
+dist/assets/pdf.worker.min-CIqJB0yW.mjs                           1,271.92 kB
+dist/assets/index-CW8ur27y.css                                       38.35 kB │ gzip:   9.58 kB
+dist/assets/pdf.worker.min-CznDVcar.js                                0.07 kB │ gzip:   0.09 kB
+dist/assets/index-LxEPjRkj.js                                       397.82 kB │ gzip: 121.28 kB
+dist/assets/pdf-DnloWjiT.js                                         451.89 kB │ gzip: 135.88 kB
+✓ built in 6.26s
+$ node --test tests/*.test.mjs
+✔ product tiers and small order estimates (21.8956ms)
+✔ a folded card carries the second outer panel through a round trip and warns for inner artwork (0.6554ms)
+✔ all formats and templates use the intended printable panels (1.698ms)
+✔ serves the app, saves uploads and their original names, keeps order records private (73.0309ms)
+✔ concurrent submissions are idempotent and changed content cannot overwrite an order (42.2569ms)
+✔ rejects invalid orders, unsafe names, wrong formats, oversized uploads and foreign origins (178.1807ms)
+✔ order snapshot uses selected layers once and preserves selected pages (15.6275ms)
+✔ saved quantities, pricing and dimensions follow catalogue for every format (52.7636ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 566.076
+$ node tests/browser.cjs
+EN home 14 viewport widths passed
+EN editor 14 viewport widths passed
+preview download untead-tent-preview.png
+template order UT-TEST
+PDF/PNG original order UT-TEST
+ZH home 14 viewport widths passed
+ZH editor 14 viewport widths passed
+mobile order saved
+ALL PASSED
+$ node tests/landing.cjs && node tests/editor.cjs && node tests/geometry.mjs && node --test tests/order-ablation.mjs && node tests/order-browser.mjs && node tests/order-browser.mjs --fresh-id
+┌────────────────────┬────────┬──────────┬──────────┬────────┐
+│ (index)            │ format │ quantity │ estimate │ Values │
+├────────────────────┼────────┼──────────┼──────────┼────────┤
+│ current            │ 6      │ 6        │ 6        │        │
+│ ?family            │ 3      │ 6        │ 6        │        │
+│ ?quantity          │ 6      │ 0        │ 0        │        │
+│ templates          │        │          │          │ 8      │
+│ templates?template │        │          │          │ 4      │
+│ uploadClicks       │        │          │          │ 1      │
+│ noShortcutClicks   │        │          │          │ 4      │
+│ process1440        │        │          │          │ 4      │
+│ priceNames1440     │        │          │          │ 5      │
+│ overflow1440       │        │          │          │ 0      │
+│ keyboard390        │        │          │          │ true   │
+│ process390         │        │          │          │ 4      │
+│ priceNames390      │        │          │          │ 5      │
+│ overflow390        │        │          │          │ 0      │
+│ keyboard320        │        │          │          │ true   │
+│ process320         │        │          │          │ 4      │
+│ priceNames320      │        │          │          │ 5      │
+│ overflow320        │        │          │          │ 0      │
+└────────────────────┴────────┴──────────┴──────────┴────────┘
+backPanel full [ 1, 1 ]
+backPanel panelOrder [ 0, 0 ]
+storageFailure full [ 1 ]
+storageFailure guardExit [ 0 ]
+pageIdentity full [ 1, 1 ]
+pageIdentity perLayerPage [ 0, 1 ]
+Canvas width resets for three non-visual choices 0
+renderIsolation full [ 1 ]
+Canvas width resets for three non-visual choices 18
+renderIsolation isolateRender [ 0 ]
+independentChoices full [ 1, 1 ]
+independentChoices templateColour [ 0, 1 ]
+independentChoices keepLibrary [ 1, 0 ]
+undo full [ 1, 1 ]
+undo keyedUndo [ 0, 1 ]
+undo typingMerge [ 1, 0 ]
+blank full [ 1 ]
+blank ignoreWhitespace [ 0 ]
+switches full [ 1, 1 ]
+switches keepTea [ 0, 1 ]
+switches sideLossCheck [ 1, 0 ]
+recovery full [ 1, 1, 1, 1 ]
+recovery slowDraft [ 0, 0, 0, 1 ]
+smallRun full [ 1 ]
+smallRun quoteDisclosure [ 0 ]
+paper full [ 1 ]
+paper quoteDisclosure [ 0 ]
+complete {"missed":[],"falseAlarms":[],"pixels":[0,0,0,0,0,0,255,255],"templateAlerts":[]}
+minus inset {"missed":["left trim","rotated trim"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus arcs {"missed":["left arc","right arc"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus holes and slit {"missed":["slit front","slit back","peg","round hole"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus strip {"missed":["blister","inside blister"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus width {"missed":["long latin","long chinese"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus ink {"missed":["white on white","same ink"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+front only {"missed":["rotated trim","right arc","slit back","round hole","inside blister","long chinese","same ink"],"falseAlarms":[],"pixels":[],"templateAlerts":[]}
+minus opacity reset {"missed":[],"falseAlarms":[],"pixels":[0,0,217,0,0,0,255,255],"templateAlerts":[]}
+┌────────────────────────┬───────────┬─────────────┬────────────┬───────────────┬─────────┐
+│ (index)                │ submitted │ firstStatus │ mismatched │ acceptedStale │ correct │
+├────────────────────────┼───────────┼─────────────┼────────────┼───────────────┼─────────┤
+│ control                │ 1         │ 201         │ 0          │ 0             │ 6       │
+│ no client filter       │ 2         │ 400         │ 0          │ 0             │ 6       │
+│ no attachment check    │ 1         │ 201         │ 4          │ 0             │ 6       │
+│ no estimate comparison │ 1         │ 201         │ 0          │ 6             │ 6       │
+│ no catalogue snapshot  │ 1         │ 201         │ 0          │ 0             │ 0       │
+└────────────────────────┴───────────┴─────────────┴────────────┴───────────────┴─────────┘
+✔ order processing, one mechanism removed per comparison (446.3822ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 608.5824
+{
+  imageLayers: [ 'used.png' ],
+  sent: [ 'used.png' ],
+  saved: [ 'used.png' ],
+  requests: 2,
+  distinctRequestIDs: 1,
+  orders: 1,
+  restored: true
+}
+{
+  imageLayers: [ 'used.png' ],
+  sent: [ 'used.png' ],
+  saved: [ 'used.png' ],
+  requests: 2,
+  distinctRequestIDs: 2,
+  orders: 2,
+  restored: true
+}
+
