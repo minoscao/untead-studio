@@ -1,3 +1,4 @@
+import { customerEndpoint, customerLimit, customerResponse, orderOwner } from './server/customers.mjs'
 import { localStore } from './server/local-store.mjs'
 import { checkRequest } from './server/catalog.mjs'
 import { createServer } from 'node:http'
@@ -135,6 +136,28 @@ export async function createOrderServer({
         path.startsWith('/') && !/[\\\0]/.test(path) && !path.split('/').some((p) => p === '.' || p === '..'),
         'Invalid URL.',
       )
+      const auth = { cookie: req.headers.cookie, secure: false }
+      if (path.startsWith('/api/customer/')) {
+        const endpoint = customerEndpoint(
+          path,
+          req.method,
+          req.headers.origin,
+          'http://' + req.headers.host,
+          req.headers['content-type'],
+        )
+        const body = endpoint.post ? await readBody(req, customerLimit) : undefined
+        const read = (id, name) =>
+          readFile(join(orders, id, name)).catch((error) => {
+            if (error.code !== 'ENOENT') throw error
+          })
+        const answer = await customerResponse(catalog.customer, { ...endpoint, ...auth, body }, read)
+        if (answer.setCookie) res.setHeader('Set-Cookie', answer.setCookie)
+        if (answer.data) {
+          res.writeHead(200, answer.headers)
+          return res.end(answer.data)
+        }
+        return json(res, 200, answer.result)
+      }
       if (path === '/api/catalog' || path === '/api/admin' || path.startsWith('/api/admin/')) {
         checkRequest(
           path,
@@ -155,7 +178,11 @@ export async function createOrderServer({
       }
       if (path === '/api/orders') {
         check(req.method === 'POST', 'Use POST to submit an order.', 405)
-        const result = await saveOrder(orders, parseOrder(await readBody(req), await catalog.readForOrder()))
+        const input = await readBody(req)
+        const owner = await orderOwner(catalog.customer, auth, input)
+        const parsed = parseOrder(input, await catalog.readForOrder(), owner.id)
+        const result = await saveOrder(orders, parsed)
+        await owner.record(parsed.order, result.createdAt)
         return json(res, 201, result)
       }
       const lower = path.toLowerCase()
@@ -172,6 +199,7 @@ export async function createOrderServer({
       if (!error.status) console.error('Request failed:', error.code || error.name)
       json(res, error.status || 500, {
         error: error.status ? error.message : 'Could not complete the request.',
+        ...(error.status && error.code ? { code: error.code } : {}),
       })
     }
   })

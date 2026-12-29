@@ -3,9 +3,9 @@ const storeName = 'drafts'
 const maxEdge = 2000
 const maxSize = 12 * 1024 * 1024
 
-function openDrafts() {
+function openDrafts(owner) {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(database, 1)
+    const request = indexedDB.open(owner ? database + '-' + owner : database, 1)
     request.onupgradeneeded = () => {
       request.result.createObjectStore(storeName, { keyPath: 'id' })
     }
@@ -14,10 +14,10 @@ function openDrafts() {
   })
 }
 
-async function drafts(mode, operation) {
+async function drafts(owner, mode, operation) {
   let db
   try {
-    db = await openDrafts()
+    db = await openDrafts(owner)
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, mode)
       const request = operation(tx.objectStore(storeName))
@@ -35,24 +35,32 @@ async function drafts(mode, operation) {
   }
 }
 
-export function getDraft(id) {
-  return drafts('readonly', (store) => store.get(id))
+export function getDraft(id, owner) {
+  return drafts(owner, 'readonly', (store) => store.get(id))
 }
 
-export async function listDrafts() {
-  const list = await drafts('readonly', (store) => store.getAll())
+export async function listDrafts(owner) {
+  const list = await drafts(owner, 'readonly', (store) => store.getAll())
   return list.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-export async function saveDraft(design) {
+export async function saveDraft(design, owner) {
   if (!design?.id) throw new Error('The draft needs an ID before it can be saved.')
   const draft = { ...design, updatedAt: Date.now() }
-  await drafts('readwrite', (store) => store.put(draft))
+  await drafts(owner, 'readwrite', (store) => store.put(draft))
   return draft
 }
 
-export async function deleteDraft(id) {
-  await drafts('readwrite', (store) => store.delete(id))
+export async function deleteDraft(id, owner, expectedUpdate) {
+  await drafts(owner, 'readwrite', (store) => {
+    if (expectedUpdate == null) return store.delete(id)
+    // Moving an open guest draft must not discard a newer edit from another tab.
+    const previous = store.get(id)
+    previous.onsuccess = () => {
+      if (previous.result?.updatedAt === expectedUpdate) store.delete(id)
+    }
+    return previous
+  })
 }
 
 function dataUrl(blob) {

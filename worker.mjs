@@ -1,4 +1,11 @@
 import { DurableObject } from 'cloudflare:workers'
+import {
+  accountOperation,
+  customerEndpoint,
+  customerLimit,
+  customerResponse,
+  orderOwner,
+} from './server/customers.mjs'
 import { control, checkRequest } from './server/catalog.mjs'
 import { parseOrder, check, MiB } from './server/order.mjs'
 
@@ -45,6 +52,22 @@ export class Catalog extends DurableObject {
   }
 }
 
+// Route only by the account cookie or the normalized email used at sign-in.
+// Keep membership, session and order index data out of the operator catalogue.
+export class Customer extends DurableObject {
+  async handle(op) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      try {
+        return await accountOperation(this.ctx.storage, op)
+      } catch (error) {
+        if (error.status >= 400 && error.status < 500)
+          return { failure: { status: error.status, code: error.code, message: error.message } }
+        throw error
+      }
+    })
+  }
+}
+
 function json(status, body, cookie) {
   return Response.json(body, {
     status,
@@ -61,18 +84,51 @@ export default {
     const url = new URL(request.url)
     try {
       const path = url.pathname
-      if (path === '/admin' || path === '/admin/') {
+      if (/^\/(admin|account)\/?$/.test(path)) {
         check(request.method === 'GET' || request.method === 'HEAD', 'Method not allowed.', 405)
         const asset = await env.ASSETS.fetch(new URL('/', url))
         const response = new Response(request.method === 'HEAD' ? null : asset.body, asset)
         response.headers.set(
           'Content-Security-Policy',
-          "frame-ancestors 'none'; base-uri 'self'; default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+          "frame-ancestors 'none'; base-uri 'self'; default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" +
+            (path.startsWith('/account')
+              ? " blob:; worker-src 'self' blob:; font-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'"
+              : ''),
         )
         response.headers.set('Referrer-Policy', 'no-referrer')
         response.headers.set('X-Robots-Tag', 'noindex')
         response.headers.set('Cache-Control', 'no-store')
         return response
+      }
+      const auth = { cookie: request.headers.get('cookie'), secure: url.protocol === 'https:' }
+      const getAccount = (key) => {
+        const account = env.CUSTOMERS.getByName(key)
+        return (operation) => account.handle(operation)
+      }
+      if (path.startsWith('/api/customer/')) {
+        const { method, headers } = request
+        const endpoint = customerEndpoint(
+          path,
+          method,
+          headers.get('origin'),
+          url.origin,
+          headers.get('content-type'),
+        )
+        let body
+        if (endpoint.post) {
+          const { success } = await env.CUSTOMER_LIMITER.limit({
+            key: headers.get('cf-connecting-ip') || 'local',
+          })
+          check(success, 'Try again in a minute.', 429)
+          const size = headers.get('content-length')
+          check(size !== null && Number(size) <= customerLimit, 'Request too large.', 413)
+          body = await request.json().catch(() => null)
+          check(body && typeof body === 'object' && !Array.isArray(body), 'Invalid JSON.')
+        }
+        const read = (id, file) => env.ORDERS.get(id + '/' + file, 'arrayBuffer')
+        const reply = await customerResponse(getAccount, { ...endpoint, ...auth, body }, read)
+        if (reply.data) return new Response(reply.data, { headers: reply.headers })
+        return json(200, reply.result, reply.setCookie)
       }
       const catalog = env.CATALOG.getByName('studio')
       if (path !== '/api/orders') {
@@ -108,13 +164,16 @@ export default {
       check(size !== null && /^\d+$/.test(size), 'Content length required.', 411)
       check(Number(size) <= 24 * MiB, 'Request exceeds 24 MB.', 413)
       const input = await request.json().catch(() => null)
-      const { order, attachments } = parseOrder(input, await catalog.readForOrder())
+      const owner = await orderOwner(getAccount, auth, input)
+      const { order, attachments } = parseOrder(input, await catalog.readForOrder(), owner.id)
       const submission = env.SUBMISSIONS.getByName(order.id)
       const createdAt = await submission.save(order, attachments)
       check(createdAt, 'This request ID was used for a different order.', 409)
+      await owner.record(order, createdAt)
       return json(201, { id: order.id, createdAt })
     } catch (error) {
-      if (error.status >= 400 && error.status < 500) return json(error.status, { error: error.message })
+      if (error.status >= 400 && error.status < 500)
+        return json(error.status, { error: error.message, code: error.code })
       return json(503, { error: 'Could not confirm your request. Try again shortly.' })
     }
   },

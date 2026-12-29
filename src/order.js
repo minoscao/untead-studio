@@ -10,7 +10,7 @@ export function orderFiles(design) {
   return design.files.filter((file) => names.has(file.name))
 }
 
-export function orderPayload(d, contact, preview, catalog) {
+export function orderPayload(d, contact, preview, catalog, customerId) {
   const { id, template, product, quantity, paper, colour, flavour, faces } = d
   const originals = orderFiles(d)
   const files = originals.map(({ name, page, pages, width, height }) => ({
@@ -22,6 +22,8 @@ export function orderPayload(d, contact, preview, catalog) {
   }))
   return {
     requestId: crypto.randomUUID(),
+    customerId,
+    ...(d.reorderOf && { reorderOf: d.reorderOf }),
     contact,
     expectedTotal: price(d, catalog).totalCents,
     design: { id, template, product, quantity, paper, colour, flavour, faces, files },

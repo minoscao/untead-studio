@@ -13,13 +13,16 @@
     "bindings": [
       { "name": "SUBMISSIONS", "class_name": "Submission" },
       { "name": "CATALOG", "class_name": "Catalog" },
+      { "name": "CUSTOMERS", "class_name": "Customer" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Submission"] },
     { "tag": "v2", "new_sqlite_classes": ["Catalog"] },
+    { "tag": "v3", "new_sqlite_classes": ["Customer"] },
   ],
   "ratelimits": [
+    { "name": "CUSTOMER_LIMITER", "namespace_id": "239783", "simple": { "limit": 12, "period": 60 } },
     { "name": "ADMIN_LIMITER", "namespace_id": "239782", "simple": { "limit": 30, "period": 60 } },
     { "name": "ORDER_LIMITER", "namespace_id": "239781", "simple": { "limit": 8, "period": 60 } },
   ],

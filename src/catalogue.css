@@ -531,3 +531,38 @@
     padding: 4px;
   }
 }
+
+.nav-actions .customer-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.customer-link:hover {
+  color: #698257;
+}
+@media (min-width: 931px) and (max-width: 1350px) {
+  .site-head .nav-actions {
+    gap: 14px;
+  }
+  .site-head .lang {
+    padding-right: 14px;
+  }
+  .site-head .designs span {
+    display: none;
+  }
+}
+@media (min-width: 931px) and (max-width: 1130px), (max-width: 560px) {
+  .customer-link span {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .head-inner .nav-actions {
+    gap: 9px;
+  }
+  .head-inner .logo {
+    width: 96px;
+  }
+}

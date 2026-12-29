@@ -90,7 +90,7 @@ function checkArtwork(design, originals) {
   }
 }
 
-export function parseOrder(input, catalog) {
+export function parseOrder(input, catalog, customerId) {
   check(input && typeof input === 'object', 'Expected an order.')
   const { requestId, design, files = [], preview } = input
   check(
@@ -158,6 +158,8 @@ export function parseOrder(input, catalog) {
   const order = {
     id,
     requestId,
+    ...(customerId ? { customerId } : {}),
+    ...(customerId && input.reorderOf ? { reorderOf: input.reorderOf } : {}),
     status: 'quote_requested',
     contact,
     design: { ...design, ...facts },

@@ -7,6 +7,7 @@ import {
   ArrowUp,
   UploadSimple,
   FolderOpen,
+  UserCircle,
   Globe,
   CaretDown,
   List,
@@ -25,12 +26,16 @@ import { products, productIds, templates, makeDesign, fmt, price, flavours } fro
 import { quantities } from './commerce'
 import { PublicCatalog, standard, VariantFields, useCatalog } from './PublicCatalog'
 import { Artwork } from './Artwork'
-import { listDrafts, deleteDraft, getDraft } from './storage'
+import { CustomerProvider, useCustomer, orderAsset } from './customer/session'
+import Account from './customer/Account'
+import { listDrafts, deleteDraft, getDraft, saveDraft } from './storage'
 import Studio from './Studio'
 import { Packaging, QuickQuote } from './Catalogue'
 import { Modal, IconButton, Logo } from './ui'
 const slugs = ['packaging', 'templates', 'how', 'pricing', 'faq']
 function Header({ l, cn, toggle, open, openQuote }) {
+  const { user } = useCustomer()
+  const accountLink = user ? l('My orders', '我的订单') : l('Sign in', '登录')
   const [menu, setMenu] = useState('')
   const ref = useRef(null)
   useEffect(() => {
@@ -151,6 +156,10 @@ function Header({ l, cn, toggle, open, openQuote }) {
             <FolderOpen size={22} />
             <span>{l('My designs', '我的设计')}</span>
           </button>
+          <a className="customer-link" href="/account" title={accountLink} aria-label={accountLink}>
+            <UserCircle size={23} weight={user ? 'fill' : 'regular'} />
+            <span>{accountLink}</span>
+          </a>
           <button
             className="quick-estimate"
             aria-haspopup="dialog"
@@ -469,11 +478,12 @@ function Home({ l, cn, toggle, start, open, quantity, setQuantity }) {
   )
 }
 function Drafts({ l, close, resume, start }) {
+  const { user } = useCustomer()
   const [items, setItems] = useState(null),
     [remove, ask] = useState('')
   const [error, fail] = useState('')
   const refresh = () =>
-    listDrafts()
+    listDrafts(user?.id)
       .then(setItems)
       .catch((e) => fail(e.message))
   useEffect(() => {
@@ -516,7 +526,7 @@ function Drafts({ l, close, resume, start }) {
                   className="danger"
                   onClick={async () => {
                     try {
-                      await deleteDraft(d.id)
+                      await deleteDraft(d.id, user?.id)
                       await refresh()
                     } catch (e) {
                       fail(e.message)
@@ -538,7 +548,13 @@ function Drafts({ l, close, resume, start }) {
     </Modal>
   )
 }
+const accountPage = /^\/account\/?$/.test(location.pathname)
+
 function App() {
+  const { user, loading } = useCustomer()
+  const owner = user?.id
+  const ownerRef = useRef()
+  ownerRef.current = owner
   const [cn, setCn] = useState(() => {
     try {
       return localStorage.getItem('language') === 'zh'
@@ -559,8 +575,20 @@ function App() {
     }
     document.title = l('untea’d — Custom tea capsules', 'untea’d — 定制品牌胶囊茶')
   }, [cn])
+  const changedAccount = session?.owner && session.owner !== owner
   useEffect(() => {
+    if (changedAccount) {
+      open(null)
+      history.replaceState(null, '', location.pathname)
+    } else if (session && !session.owner && owner) {
+      open({ ...session, owner })
+    }
+  }, [owner, session])
+
+  useEffect(() => {
+    if (loading) return
     const restore = async () => {
+      const owner = ownerRef.current
       show(false)
       if (location.hash !== '#studio') {
         open(null)
@@ -573,7 +601,7 @@ function App() {
       }
       let saved
       try {
-        saved = await getDraft(state.studio)
+        saved = await getDraft(state.studio, owner)
       } catch {
         if (history.state?.studio === state.studio) {
           history.replaceState(null, '', location.pathname)
@@ -581,9 +609,10 @@ function App() {
         }
         return
       }
-      if (history.state?.studio !== state.studio || location.hash !== '#studio') return
+      if (owner !== ownerRef.current || history.state?.studio !== state.studio || location.hash !== '#studio')
+        return
 
-      if (saved) open({ design: saved, tab: 'product' })
+      if (saved) open({ design: saved, tab: 'product', owner })
       else if (!state.resumed) {
         const d = makeDesign(state.product, state.template ?? 0, state.template === null)
         open({
@@ -596,16 +625,17 @@ function App() {
             colour: state.colour ?? d.colour,
           },
           tab: state.tab,
+          owner,
         })
       } else history.replaceState(null, '', location.pathname)
     }
     window.addEventListener('popstate', restore)
-    if (location.hash === '#studio') restore()
+    if (!session && location.hash === '#studio') restore()
     return () => window.removeEventListener('popstate', restore)
-  }, [])
-  const resume = (design, tab = 'product') => {
+  }, [loading])
+  const resume = (design, tab = 'product', prefill) => {
     show(false)
-    open({ design, tab })
+    open({ design, tab, owner, prefill })
     history.pushState(
       {
         studio: design.id,
@@ -615,7 +645,7 @@ function App() {
         paper: design.paper,
         flavour: design.flavour,
         colour: design.colour,
-        resumed: !!design.updatedAt,
+        resumed: !!(design.updatedAt || design.reorderOf),
         tab,
       },
       '',
@@ -632,7 +662,28 @@ function App() {
     }
     resume(d, tab)
   }
-  return session ? (
+  async function reorder(order) {
+    const { restoreDesign } = await import('./reorder')
+    const design = await restoreDesign(order, async (file) => {
+      const response = await fetch(orderAsset(order.id, file), {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(60000),
+      })
+      if (!response.ok) throw Object.assign(new Error('Artwork unavailable.'), { status: response.status })
+      return response.blob()
+    })
+    if (!owner || owner !== ownerRef.current) return
+    try {
+      await saveDraft(design, owner)
+    } catch {
+      // A local draft is optional. The original remains available in order history.
+    }
+    if (owner !== ownerRef.current) return
+    window.dispatchEvent(new Event('catalog-refresh'))
+    const { name, email, company, postcode } = order.contact
+    resume(design, 'product', { name, email, company, postcode })
+  }
+  return session && !changedAccount ? (
     <Studio
       key={session.design.id}
       l={l}
@@ -640,12 +691,24 @@ function App() {
       toggle={() => setCn(!cn)}
       initial={session.design}
       initialTab={session.tab}
+      prefill={session.prefill}
       close={() => history.back()}
+    />
+  ) : accountPage ? (
+    <Account
+      l={l}
+      cn={cn}
+      toggle={setCn}
+      home={() => location.assign('/')}
+      start={start}
+      onReorder={reorder}
     />
   ) : (
     <div id="top">
       <Home {...{ cn, l, start, quantity, setQuantity, toggle: setCn, open: () => show(true) }} />
-      {drafts && <Drafts {...{ l, close: () => show(false), start, resume }} />}
+      {drafts && !loading && (
+        <Drafts key={owner || 'guest'} {...{ l, close: () => show(false), start, resume }} />
+      )}
     </div>
   )
 }
@@ -655,7 +718,9 @@ if (location.pathname.replace(/\/$/, '') === '/admin') {
   import('./admin/Admin.jsx').then(({ default: Admin }) => root.render(<Admin />))
 } else
   root.render(
-    <PublicCatalog>
-      <App />
-    </PublicCatalog>,
+    <CustomerProvider>
+      <PublicCatalog>
+        <App />
+      </PublicCatalog>
+    </CustomerProvider>,
   )

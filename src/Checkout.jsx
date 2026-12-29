@@ -1,5 +1,7 @@
 import { useCatalog, Availability } from './PublicCatalog'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { AuthForm } from './customer/AuthForm'
+import { useCustomer } from './customer/session'
 import {
   ArrowRight,
   CheckCircle,
@@ -65,11 +67,29 @@ function savedSummary(receipt, rows, notes, l) {
   return 'data:text/plain;charset=utf-8,' + encodeURIComponent('\uFEFF' + text.join('\r\n'))
 }
 
-export default function Checkout({ d, l, close, finish }) {
+export default function Checkout({ d, l, close, finish, prefill }) {
+  const { user, loading, refresh } = useCustomer()
+  const owner = user?.id ?? null
+  const [signing, signIn] = useState(false)
+  const [typed, setTyped] = useState({})
+  useEffect(() => {
+    window.dispatchEvent(new Event('catalog-refresh'))
+  }, [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [receipt, setReceipt] = useState(null)
-  const previous = pendingRequests.get(d)?.contact ?? {}
+  const previous = {
+    name: user?.name,
+    email: user?.email,
+    ...prefill,
+    ...pendingRequests.get(d)?.contact,
+    ...typed,
+  }
+  function login(event) {
+    const entries = new FormData(event.currentTarget.form)
+    setTyped(Object.fromEntries([...entries].filter(([, v]) => v.trim())))
+    signIn(true)
+  }
   const files = orderFiles(d)
   const product = products[d.product]
   const box = d.product === 'gift'
@@ -99,7 +119,7 @@ export default function Checkout({ d, l, close, finish }) {
 
   async function submit(event) {
     event.preventDefault()
-    if (busy || !quote) return
+    if (busy || loading || !quote) return
     const contact = Object.fromEntries([...new FormData(event.currentTarget)].map(([k, v]) => [k, v.trim()]))
     setBusy(true)
     setError('')
@@ -107,12 +127,13 @@ export default function Checkout({ d, l, close, finish }) {
       let pending = pendingRequests.get(d)
       if (
         !pending ||
+        pending.owner !== owner ||
         pending.totalCents !== quote.totalCents ||
         JSON.stringify(pending.contact) !== JSON.stringify(contact)
       ) {
         const preview = await proof({ ...d, files }, l)
-        const body = JSON.stringify(orderPayload(d, contact, preview, catalog))
-        pending = { contact, preview, body, totalCents: quote.totalCents }
+        const body = JSON.stringify(orderPayload(d, contact, preview, catalog, owner))
+        pending = { owner, contact, preview, body, totalCents: quote.totalCents }
         pendingRequests.set(d, pending)
       }
       const response = await fetch('/api/orders', {
@@ -128,7 +149,12 @@ export default function Checkout({ d, l, close, finish }) {
       const result = await response.json()
       if (!response.ok || !result.id) {
         if (response.status === 409) window.dispatchEvent(new Event('catalog-refresh'))
+        if (response.status === 401) await refresh()
         const messages = {
+          401: l(
+            'Your account changed. Check your sign-in and try again.',
+            '登录状态已变更，请确认账户后重试。',
+          ),
           409: l(
             'The request no longer matches. Save your design, reload and check the estimate before retrying.',
             '询价信息或价格已变动。请先保存设计，刷新后核对估价再提交。',
@@ -218,7 +244,15 @@ export default function Checkout({ d, l, close, finish }) {
               {l('Artwork preview', '下载设计预览')}
             </a>
           </div>
-          <button className="btn primary" onClick={finish}>
+          {user && (
+            <a className="btn primary" href="/account">
+              {l('View my orders', '查看我的订单')} <ArrowRight size={18} />
+            </a>
+          )}
+          <button
+            className={user ? '' : 'btn primary'}
+            onClick={location.pathname.startsWith('/account') ? () => location.assign('/') : finish}
+          >
             {l('Back to home', '返回首页')}
             <ArrowRight size={18} />
           </button>
@@ -227,6 +261,12 @@ export default function Checkout({ d, l, close, finish }) {
     )
   }
 
+  if (signing && !user)
+    return (
+      <Modal key="customer" title={l('Customer account', '客户账户')} close={() => signIn(false)}>
+        <AuthForm l={l} onSuccess={() => signIn(false)} />
+      </Modal>
+    )
   return (
     <Modal wide title={l('Request a quote', '提交询价单')} close={busy ? undefined : close}>
       <form className="checkout-form" onSubmit={submit} aria-busy={busy}>
@@ -261,7 +301,29 @@ export default function Checkout({ d, l, close, finish }) {
           ))}
         </aside>
         <div className="checkout-details">
-          <fieldset disabled={busy}>
+          <div className="checkout-account">
+            {user ? (
+              <>
+                <strong>{user.email}</strong>
+                <span>
+                  {l('This request will appear in My orders.', '提交后可在「我的订单」中查看和复订。')}
+                </span>
+              </>
+            ) : (
+              <>
+                <button className="checkout-login" type="button" onClick={login} disabled={busy || loading}>
+                  {l('Sign in or create an account', '登录或注册客户账户')} <ArrowRight size={16} />
+                </button>
+                <span>
+                  {l(
+                    'Guest requests won’t appear in your order history.',
+                    '游客提交的询价单不会出现在账户历史中。',
+                  )}
+                </span>
+              </>
+            )}
+          </div>
+          <fieldset key={owner ?? 'guest'} disabled={busy}>
             <label>
               {l('Full name', '姓名')}
               <input
@@ -340,7 +402,7 @@ export default function Checkout({ d, l, close, finish }) {
             <button type="button" disabled={busy} onClick={close}>
               {l('Cancel', '取消')}
             </button>
-            <button type="submit" className="btn primary" disabled={busy || !quote}>
+            <button type="submit" className="btn primary" disabled={busy || loading || !quote}>
               {busy ? (
                 <>
                   {online ? l('Submitting…', '提交中…') : l('Saving…', '保存中…')}

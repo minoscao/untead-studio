@@ -1,26 +1,32 @@
 import { useEffect, useRef } from 'react'
-import { saveDraft } from './storage'
+import { deleteDraft, saveDraft } from './storage'
 
 // A short delay coalesces slider input. Pointer movement is local to the canvas
 // and does not create a draft or undo entry until the gesture is complete.
 const writeDelay = 60
-export function useDraft(design, notify, l) {
-  const saved = useRef(design),
+export function useDraft(design, notify, l, owner) {
+  const saved = useRef({ design, owner, updatedAt: design.updatedAt }),
     pending = useRef(),
     timer = useRef()
   const latest = useRef(design)
   async function flush(explicit = false) {
     clearTimeout(timer.current)
     const current = latest.current
-    if (!explicit && saved.current === current && !pending.current) return true
+    if (!explicit && saved.current.design === current && saved.current.owner === owner && !pending.current)
+      return true
     try {
-      if (pending.current?.design !== current)
-        pending.current = { design: current, write: saveDraft(current) }
+      if (owner && pending.current && !pending.current.owner) await pending.current.write
+      if (pending.current?.design !== current || pending.current.owner !== owner)
+        pending.current = { design: current, owner, write: saveDraft(current, owner) }
       const task = pending.current
-      await task.write
+      const draft = await task.write
       if (pending.current === task) {
-        saved.current = current
+        const previous = saved.current
+        saved.current = { design: current, owner, updatedAt: draft.updatedAt }
         pending.current = null
+        // Only move the active draft after a successful write in the customer's own store.
+        if (owner && !previous.owner && previous.updatedAt)
+          await deleteDraft(current.id, undefined, previous.updatedAt)
       }
       if (explicit) notify(l('Saved to My designs', '已保存至我的设计'))
       return true
@@ -32,9 +38,10 @@ export function useDraft(design, notify, l) {
   }
   useEffect(() => {
     latest.current = design
-    if (design !== saved.current || pending.current) timer.current = setTimeout(flush, writeDelay)
+    if (design !== saved.current.design || owner !== saved.current.owner || pending.current)
+      timer.current = setTimeout(flush, writeDelay)
     return () => clearTimeout(timer.current)
-  }, [design])
+  }, [design, owner])
   useEffect(() => {
     const leave = () => flush()
     window.addEventListener('pagehide', leave)
@@ -42,6 +49,6 @@ export function useDraft(design, notify, l) {
       window.removeEventListener('pagehide', leave)
       leave()
     }
-  }, [])
+  }, [owner])
   return flush
 }

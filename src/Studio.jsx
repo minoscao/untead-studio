@@ -1,3 +1,4 @@
+import { useCustomer } from './customer/session'
 import { useState, useEffect, useRef } from 'react'
 import {
   ArrowLeft,
@@ -26,7 +27,8 @@ import Preview from './Preview'
 import Panels from './Panels'
 import Checkout from './Checkout'
 import './studio.css'
-export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
+export default function Studio({ initial, initialTab, prefill, close, l, cn, toggle }) {
+  const { user } = useCustomer()
   const { design: d, commit, undo: step, canUndo, canRedo } = useDocument(initial)
   const [face, flip] = useState(0)
   const i = Math.min(face, d.faces.length - 1),
@@ -54,7 +56,7 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
     hint(text)
     toastTimer.current = setTimeout(() => hint(''), 2800)
   }
-  const flush = useDraft(d, toast, l)
+  const flush = useDraft(d, toast, l, user?.id)
   useEffect(() => () => clearTimeout(toastTimer.current), [])
   useEffect(() => {
     panel.current?.scrollTo(0, 0)
@@ -261,6 +263,17 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
         </nav>
         <aside className="tool-panel" ref={panel}>
           <h3>{tools[tab][1]}</h3>
+          {tab === 'product' && d.reorderOf && (
+            <p className="reorder-note">
+              <strong>
+                {l('Reorder', '再次下单')} · {d.reorderOf}
+              </strong>
+              {l(
+                'Edit this copy and check current prices before submitting.',
+                '这是设计副本，提交前请核对当前报价。',
+              )}
+            </p>
+          )}
           <Panels s={s} />
           {tab === 'layers' && !f.layers.length && (
             <p>{l('Add text, graphics or artwork to this side.', '本面可添加文字、图形或图片。')}</p>
@@ -305,7 +318,9 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
         </Modal>
       )}
       {modal === 'preview' && <Preview {...{ d, l, close: () => open(''), order: () => open('checkout') }} />}
-      {modal === 'checkout' && <Checkout {...{ d, l, close: () => open('preview'), finish: close }} />}
+      {modal === 'checkout' && (
+        <Checkout {...{ d, l, prefill, close: () => open('preview'), finish: close }} />
+      )}
     </div>
   )
 }
