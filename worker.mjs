@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { control, checkRequest } from './server/catalog.mjs'
 import { parseOrder, check, MiB } from './server/order.mjs'
 
 // Route every retry to the same object. KV by itself cannot detect concurrent writes
@@ -25,10 +26,33 @@ export class Submission extends DurableObject {
   }
 }
 
-function json(status, body) {
+// A single durable catalogue serializes concurrent edits, including token redemption.
+export class Catalog extends DurableObject {
+  async readForOrder() {
+    const { prices, stock } = (await this.ctx.storage.get('catalog')) || {}
+    return { prices, stock }
+  }
+  async handle(request) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      try {
+        return await control(this.ctx.storage, { ...request, ownerHash: this.env.OWNER_KEY_HASH })
+      } catch (error) {
+        if (error.status >= 400 && error.status < 500)
+          return { status: error.status, result: { error: error.message } }
+        throw error
+      }
+    })
+  }
+}
+
+function json(status, body, cookie) {
   return Response.json(body, {
     status,
-    headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+    headers: {
+      ...(cookie ? { 'Set-Cookie': cookie } : {}),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
   })
 }
 
@@ -36,7 +60,42 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     try {
-      check(url.pathname === '/api/orders', 'Not found.', 404)
+      const path = url.pathname
+      if (path === '/admin' || path === '/admin/') {
+        check(request.method === 'GET' || request.method === 'HEAD', 'Method not allowed.', 405)
+        const asset = await env.ASSETS.fetch(new URL('/', url))
+        const response = new Response(request.method === 'HEAD' ? null : asset.body, asset)
+        response.headers.set(
+          'Content-Security-Policy',
+          "frame-ancestors 'none'; base-uri 'self'; default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+        )
+        response.headers.set('Referrer-Policy', 'no-referrer')
+        response.headers.set('X-Robots-Tag', 'noindex')
+        response.headers.set('Cache-Control', 'no-store')
+        return response
+      }
+      const catalog = env.CATALOG.getByName('studio')
+      if (path !== '/api/orders') {
+        const { method, headers } = request
+        checkRequest(path, method, headers.get('origin'), url.origin, headers.get('content-type'))
+        let body
+        if (method === 'POST') {
+          const { success } = await env.ADMIN_LIMITER.limit({
+            key: headers.get('cf-connecting-ip') || 'local',
+          })
+          check(success, '操作过于频繁，请稍后重试。', 429)
+          const size = headers.get('content-length')
+          check(size !== null && Number(size) <= 512 * 1024, '请求过大。', 413)
+          body = await request.json().catch(() => null)
+        }
+        const { result, status, setCookie } = await catalog.handle({
+          path,
+          body,
+          cookie: headers.get('cookie'),
+          secure: url.protocol === 'https:',
+        })
+        return json(status || 200, result, setCookie)
+      }
       check(request.method === 'POST', 'Use POST to submit an order.', 405)
       check(request.headers.get('origin') === url.origin, 'Invalid origin.', 403)
       check(/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')), 'Send JSON.', 415)
@@ -49,7 +108,7 @@ export default {
       check(size !== null && /^\d+$/.test(size), 'Content length required.', 411)
       check(Number(size) <= 24 * MiB, 'Request exceeds 24 MB.', 413)
       const input = await request.json().catch(() => null)
-      const { order, attachments } = parseOrder(input)
+      const { order, attachments } = parseOrder(input, await catalog.readForOrder())
       const submission = env.SUBMISSIONS.getByName(order.id)
       const createdAt = await submission.save(order, attachments)
       check(createdAt, 'This request ID was used for a different order.', 409)

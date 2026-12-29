@@ -90,7 +90,7 @@ function checkArtwork(design, originals) {
   }
 }
 
-export function parseOrder(input) {
+export function parseOrder(input, catalog) {
   check(input && typeof input === 'object', 'Expected an order.')
   const { requestId, design, files = [], preview } = input
   check(
@@ -109,7 +109,7 @@ export function parseOrder(input) {
     typeof design.colour === 'string' && Object.hasOwn(colours, design.colour),
     'Choose a capsule colour.',
   )
-  const facts = orderFacts(design)
+  const facts = orderFacts(design, catalog)
   check(
     Array.isArray(design.faces) &&
       design.faces.length === facts.panels.length &&
@@ -126,8 +126,12 @@ export function parseOrder(input) {
     'Check the design panels for this format.',
   )
   check(hasArtwork(design), 'Add artwork or choose a template first.')
-  const expected = input.expectedTotal ?? design.indicativeAUD?.total
-  check(expected === facts.indicativeAUD.total, 'The price changed. Reload and review your estimate.', 409)
+  const expected = input.expectedTotal
+  check(
+    expected === facts.indicativeAUD.totalCents,
+    'The price changed. Reload and review your estimate.',
+    409,
+  )
   let designJSON
   try {
     designJSON = JSON.stringify(design)

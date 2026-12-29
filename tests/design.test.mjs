@@ -13,22 +13,34 @@ import {
   losesFaces,
 } from '../src/data.js'
 
-test('product tiers and small order estimates', () => {
+test('only a configured SKU and matching quantity break produce AUD prices', () => {
   for (const id of productIds) {
     const d = makeDesign(id)
-    assert.equal(d.paper, 300)
-    assert.equal(d.quantity, id === 'gift' ? 1000 : 2000)
-    assert.equal(price(d).approx, false)
+    assert.equal(price(d).totalCents, null)
+    assert.equal(price(d, {}, (en, zh) => zh).total, '询价确认')
   }
   for (const invalid of [999, '5000', 2000.25, NaN, 1000001]) assert.equal(validQty(invalid), false)
-  const tent = makeDesign('tent')
-  assert.equal(price(tent).total, 'A$6,500–8,500')
-  assert.equal(price({ ...tent, quantity: 2800 }).total, 'A$9,100–11,900')
-  assert.equal(price({ ...tent, quantity: 2800 }).approx, true)
-  assert.equal(price({ ...tent, quantity: 1000 }).approx, true)
-  assert.equal(price({ ...tent, paper: 400 }).approx, true)
-  assert.equal(price({ ...makeDesign('hang'), quantity: 5000 }).total, 'A$12,250–13,000')
-  assert.equal(price(makeDesign('gift')).total, 'A$13,600–16,650')
+  const d = makeDesign('tent')
+  const catalog = {
+    prices: {
+      'tent.300.jasmine.white': [
+        [2000, 203],
+        [4999, 155],
+      ],
+    },
+  }
+  assert.equal(price(d, catalog).total, 'A$4,060.00')
+  assert.equal(price({ ...d, quantity: 4998 }, catalog).cents, 203)
+  assert.equal(price({ ...d, quantity: 4999 }, catalog).totalCents, 774845)
+  for (const other of [
+    { product: 'fold' },
+    { paper: 400 },
+    { flavour: 'peach' },
+    { colour: 'red' },
+    { quantity: 1999 },
+  ]) {
+    assert.equal(price({ ...d, ...other }, catalog).totalCents, null)
+  }
 })
 
 test('a folded card carries the second outer panel through a round trip and warns for inner artwork', () => {

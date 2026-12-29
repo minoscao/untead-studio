@@ -1,3 +1,5 @@
+import { localStore } from './server/local-store.mjs'
+import { checkRequest } from './server/catalog.mjs'
 import { createServer } from 'node:http'
 import { Buffer } from 'node:buffer'
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -34,7 +36,7 @@ function json(res, status, data) {
   res.end(JSON.stringify(data))
 }
 
-async function readBody(req) {
+async function readBody(req, limit = maxBody) {
   check(
     !req.headers.origin ||
       req.headers.origin === `http://${req.headers.host}` ||
@@ -43,12 +45,12 @@ async function readBody(req) {
     403,
   )
   check(/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']), 'Send JSON.', 415)
-  check(Number(req.headers['content-length'] || 0) <= maxBody, 'Request exceeds 60 MB.', 413)
+  check(Number(req.headers['content-length'] || 0) <= limit, 'Request too large.', 413)
   const chunks = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    check(size <= maxBody, 'Request exceeds 60 MB.', 413)
+    check(size <= limit, 'Request too large.', 413)
     chunks.push(chunk)
   }
   try {
@@ -108,11 +110,13 @@ async function serveStatic(req, res, path, dist) {
 
 export async function createOrderServer({
   dev = false,
+  ownerHash = process.env.OWNER_KEY_HASH,
   ordersDir = process.env.ORDERS_DIR || join(root, 'orders'),
   distDir = join(root, 'dist'),
 } = {}) {
   const orders = resolve(ordersDir)
   const dist = resolve(distDir)
+  const catalog = localStore(orders, ownerHash)
   if (within(dist, orders) || within(join(root, 'public'), orders) || within(orders, root)) {
     throw new Error('ORDERS_DIR must be private and separate from the site files.')
   }
@@ -131,9 +135,27 @@ export async function createOrderServer({
         path.startsWith('/') && !/[\\\0]/.test(path) && !path.split('/').some((p) => p === '.' || p === '..'),
         'Invalid URL.',
       )
+      if (path === '/api/catalog' || path === '/api/admin' || path.startsWith('/api/admin/')) {
+        checkRequest(
+          path,
+          req.method,
+          req.headers.origin,
+          'http://' + req.headers.host,
+          req.headers['content-type'],
+        )
+        const body = req.method === 'POST' ? await readBody(req, 512 * 1024) : undefined
+        const { result, setCookie } = await catalog.handle({
+          path,
+          body,
+          cookie: req.headers.cookie,
+          secure: false,
+        })
+        if (setCookie) res.setHeader('Set-Cookie', setCookie)
+        return json(res, 200, result)
+      }
       if (path === '/api/orders') {
         check(req.method === 'POST', 'Use POST to submit an order.', 405)
-        const result = await saveOrder(orders, parseOrder(await readBody(req)))
+        const result = await saveOrder(orders, parseOrder(await readBody(req), await catalog.readForOrder()))
         return json(res, 201, result)
       }
       const lower = path.toLowerCase()
@@ -161,8 +183,20 @@ export async function createOrderServer({
       server: {
         middlewareMode: true,
         hmr: { server },
-        fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/orders/**', '**/tmp/**', hidden] },
-        watch: { ignored: [hidden, '**/licenses/**', '**/tmp/**', '**/screens/**'] },
+        fs: {
+          deny: [
+            '.env',
+            '.env.*',
+            '*.{crt,pem}',
+            '**/.dev.vars*',
+            '**/.wrangler/**',
+            '**/.git/**',
+            '**/orders/**',
+            '**/tmp/**',
+            hidden,
+          ],
+        },
+        watch: { ignored: [hidden, '**/.wrangler/**', '**/licenses/**', '**/tmp/**', '**/screens/**'] },
       },
     })
     server.on('close', () => vite.close())

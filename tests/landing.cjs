@@ -9,7 +9,7 @@ fs.mkdirSync(directory, { recursive: true })
 
 async function serve() {
   const { createServer, preview } = await import('vite')
-  const server = { host: '127.0.0.1', port: 0, open: false }
+  const server = { host: '127.0.0.1', port: 25673, open: false }
   if (archive) return preview({ preview: server, build: { outDir: path.resolve(archive) } })
   // These switches only exist in the transformed test bundle. No disk edits or production flags.
   const experiment = {
@@ -17,7 +17,7 @@ async function serve() {
     enforce: 'pre',
     transform(code, id) {
       if (!id.endsWith('/src/main.jsx')) return
-      const call = "start(choice, undefined, 'product', r[0])"
+      const call = "start(choice, undefined, 'product', n, variant.paper, variant)"
       assert.ok(code.includes(call), 'Price action changed, review the experiment')
       const templateCall = "start(d.product, i, 'text')"
       assert.ok(code.includes(templateCall), 'Template action changed, review the experiment')
@@ -26,8 +26,8 @@ async function serve() {
         .replace(
           call,
           `start(
-        location.search === '?family' ? ['hang','tent','gift'][products[choice].tier] : choice,
-        undefined, 'product', location.search === '?quantity' ? undefined : r[0]
+        location.search === '?family' ? ({hang:'hang',tent:'tent',gift:'gift',flat:'hang',fold:'hang',door:'tent'})[choice] : choice,
+        undefined, 'product', location.search === '?quantity' ? undefined : n, variant.paper, variant
       )`,
         )
     },
@@ -42,6 +42,18 @@ async function serve() {
 
 async function run(page, url) {
   const { products, productIds, templates } = await import('../src/data.js')
+  if (!archive) {
+    const prices = Object.fromEntries(
+      productIds.map((id) => [
+        id + '.300.jasmine.white',
+        [
+          [1000, 120],
+          [5000, 101],
+        ],
+      ]),
+    )
+    await page.route('**/api/catalog', (route) => route.fulfill({ json: { prices, availability: {} } }))
+  }
   const results = {}
   const first = page.locator('.hero-actions .btn').first()
   const home = async (variant) => {
@@ -60,7 +72,16 @@ async function run(page, url) {
     for (const product of Object.values(products)) {
       const tabs = page.locator('#pricing .tabs button')
       const label = product.title[0]
-      if (archive) await tabs.nth(product.tier).click()
+      if (archive)
+        await tabs
+          .nth(
+            product.title[0] === 'Gift box'
+              ? 2
+              : ['Tent card', 'Door hanger'].includes(product.title[0])
+                ? 1
+                : 0,
+          )
+          .click()
       else await page.getByRole('button', { name: label, exact: true }).and(tabs).click()
       const row = page.locator('#pricing tbody tr').filter({ hasText: /^5,000/ })
       const total = await row.locator('td').nth(2).innerText()
@@ -86,7 +107,7 @@ async function run(page, url) {
   await home('')
   await page.locator('#pricing tbody tr').first().locator('button').click()
   assert.equal(await page.locator('.tool-panel input[type=number]').inputValue(), '1000')
-  assert.equal(await page.locator('.tool-panel select').first().inputValue(), 'mix')
+  assert.equal(await page.locator('.tool-panel select').first().inputValue(), 'jasmine')
   await leaveStudio()
   // Reach the same blank upload workspace, with and without the direct shortcut.
   let blank

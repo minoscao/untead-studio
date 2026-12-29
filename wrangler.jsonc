@@ -5,14 +5,22 @@
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
   "build": { "command": "pnpm run build:cloudflare" },
-  "assets": { "directory": "./dist-worker" },
+  "assets": { "directory": "./dist-worker", "binding": "ASSETS" },
+  "vars": { "OWNER_KEY_HASH": "449ef103d870bec780333442ee71e2e2576310a44a4802cdb5a45236b99188fa" },
   "routes": [{ "pattern": "print.mia-dynamic.com", "custom_domain": true }],
   "kv_namespaces": [{ "binding": "ORDERS" }],
   "durable_objects": {
-    "bindings": [{ "name": "SUBMISSIONS", "class_name": "Submission" }]
+    "bindings": [
+      { "name": "SUBMISSIONS", "class_name": "Submission" },
+      { "name": "CATALOG", "class_name": "Catalog" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Submission"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Submission"] },
+    { "tag": "v2", "new_sqlite_classes": ["Catalog"] },
+  ],
   "ratelimits": [
-    { "name": "ORDER_LIMITER", "namespace_id": "239781", "simple": { "limit": 8, "period": 60 } }
-  ]
+    { "name": "ADMIN_LIMITER", "namespace_id": "239782", "simple": { "limit": 30, "period": 60 } },
+    { "name": "ORDER_LIMITER", "namespace_id": "239781", "simple": { "limit": 8, "period": 60 } },
+  ],
 }

@@ -16,7 +16,8 @@ import {
   Globe,
   Stack,
 } from '@phosphor-icons/react'
-import { products, price, fmt, panelSize, reformat, hasArtwork, losesFaces } from './data'
+import { products, flavours, price, fmt, panelSize, reformat, hasArtwork, losesFaces } from './data'
+import { useCatalog } from './PublicCatalog'
 import { IconButton, Logo, Modal } from './ui'
 import { useDocument, patchLayer, patchFace } from './useDocument'
 import { useDraft } from './useDraft'
@@ -38,7 +39,7 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
   const [message, hint] = useState('')
   const toastTimer = useRef(),
     panel = useRef()
-  const est = price(d)
+  const est = price(d, useCatalog(), l)
   const tools = {
     product: [Package, l('Product', '产品')],
     templates: [SquaresFour, l('Templates', '模板')],
@@ -58,16 +59,18 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
   useEffect(() => {
     panel.current?.scrollTo(0, 0)
   }, [tab])
-  function patch(changes) {
-    commit({ faces: patchFace(d, i, changes) })
+  function patch(changes, merge = false) {
+    const key = merge ? [i, ...Object.keys(changes)].join('/') : null
+    commit({ faces: patchFace(d, i, changes) }, key)
   }
-  function update(changes) {
-    const key = [i, sel.id, ...Object.keys(changes)].join('/')
+  function update(changes, merge = true) {
+    const key = merge ? [i, sel.id, ...Object.keys(changes)].join('/') : null
     commit({ faces: patchLayer(d, i, sel.id, changes) }, key)
   }
-  function add(a, changes = {}) {
-    commit({ ...changes, faces: patchFace(d, i, { layers: [...f.layers, a] }) })
-    pick(a.id)
+  function add(layer, changes = {}) {
+    const layers = f.layers.concat(layer)
+    commit({ ...changes, faces: patchFace(d, i, { layers }) })
+    pick(layers.at(-1).id)
   }
   function duplicate() {
     const [w, h] = panelSize(d.product, i)
@@ -106,7 +109,6 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
   }
   function undo(forward = false) {
     step(forward)
-    pick(null)
   }
   const focus = () => {
     const el = panel.current?.querySelector('textarea')
@@ -114,6 +116,11 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
     el?.select()
   }
   const preview = () => {
+    if (!Object.hasOwn(flavours, d.flavour)) {
+      switchTab('product')
+      toast(l('Select a current tea flavour first.', '请先重新选择当前茶味。'))
+      return
+    }
     if (!est) {
       switchTab('product')
       toast(l('Check the quantity first.', '请先检查数量。'))
@@ -181,6 +188,8 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
     select,
     chooseProduct,
     switchFace,
+    switchTab,
+    toast,
     busy,
     markBusy,
   }
@@ -208,7 +217,12 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
             <ArrowClockwise />
           </IconButton>
         </div>
-        <button className="studio-save" aria-label={l('Save design', '保存设计')} onClick={() => flush(true)}>
+        <button
+          className="studio-save"
+          disabled={busy}
+          aria-label={l('Save design', '保存设计')}
+          onClick={() => flush(true)}
+        >
           <FloppyDisk size={20} />
           <span>{l('Save', '保存')}</span>
         </button>
@@ -252,7 +266,7 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
             <p>{l('Add text, graphics or artwork to this side.', '本面可添加文字、图形或图片。')}</p>
           )}
         </aside>
-        <Workspace {...{ d, i, l, sel, select, switchFace, busy, focus, commit }} />
+        <Workspace {...{ d, i, l, sel, select, switchFace, switchTab, busy, focus, commit }} />
       </div>
       {message && (
         <div role="status" className="toast">

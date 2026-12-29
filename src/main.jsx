@@ -21,7 +21,9 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/newsreader/standard.css'
 import '@fontsource-variable/newsreader/standard-italic.css'
 import './style.css'
-import { products, productIds, templates, makeDesign, tiers, fmt, range, flavours } from './data'
+import { products, productIds, templates, makeDesign, fmt, price, flavours } from './data'
+import { quantities } from './commerce'
+import { PublicCatalog, standard, VariantFields, useCatalog } from './PublicCatalog'
 import { Artwork } from './Artwork'
 import { listDrafts, deleteDraft, getDraft } from './storage'
 import Studio from './Studio'
@@ -209,8 +211,8 @@ function Process({ l, start }) {
     [
       l('Choose your tea and pack', '选择茶和包装'),
       l(
-        'Choose a card, paper, capsule colour and tea. Each strip makes three cups, hot or cold. No machine needed.',
-        '选定包装、纸张克重、胶囊颜色和茶味。每条三杯，冷热水都能冲泡，无需机器。',
+        'Choose a card, paper, capsule colour and tea. Each strip holds three tea capsules for hot or cold drinks. No machine needed.',
+        '选定包装、纸张克重、胶囊颜色和茶味。每条三颗胶囊，冷热水都能冲泡，无需机器。',
       ),
     ],
     [
@@ -260,6 +262,9 @@ function Process({ l, start }) {
 }
 function Pricing({ l, start }) {
   const [choice, setChoice] = useState(productIds[0])
+  const [variant, setVariant] = useState(standard)
+  const catalog = useCatalog()
+  const selected = { product: choice, ...variant }
   const product = products[choice]
   const gift = choice === 'gift'
   return (
@@ -273,42 +278,43 @@ function Pricing({ l, start }) {
             </button>
           ))}
         </div>
+        <VariantFields d={variant} commit={(changes) => setVariant({ ...variant, ...changes })} l={l} paper />
         <div className="table-scroll">
           <table>
             <thead>
               <tr>
                 <th>{gift ? l('Boxes', '盒数') : l('Strips', '条数')}</th>
                 <th>
-                  {gift ? l('Per box · 15 cups', '每盒 · 15 杯') : l('Per strip · 3 cups', '每条 · 3 杯')}
+                  {gift ? l('Per box · 5 strips', '每盒 · 5 条') : l('Per strip · 3 capsules', '每条 · 3 颗')}
                 </th>
                 <th>{l('Estimated total', '预估总价')}</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {tiers[product.tier].map((r) => (
-                <tr key={r[0]}>
-                  <td>
-                    {fmt(r[0])}
-                    {!gift && r[0] === 1000 ? ' *' : ''}
-                  </td>
-                  <td>{range(r)}</td>
-                  <td>{range(r, r[0])}</td>
-                  <td>
-                    <button
-                      className="more"
-                      aria-label={l(
-                        `Select ${product.title[0]} · ${fmt(r[0])} ${gift ? 'boxes' : 'strips'}`,
-                        `选定${product.title[1]} · ${fmt(r[0])} ${gift ? '盒' : '条'}`,
-                      )}
-                      onClick={() => start(choice, undefined, 'product', r[0])}
-                    >
-                      <span>{l('Select', '选定')}</span>
-                      <ArrowUpRight />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {quantities(selected, catalog).map((n) => {
+                const rate = price({ ...selected, quantity: n }, catalog, l)
+                return (
+                  <tr key={n}>
+                    <td>{fmt(n)}</td>
+                    <td colSpan={rate.row ? 1 : 2}>{rate.unit}</td>
+                    {rate.row && <td>{rate.total}</td>}
+                    <td>
+                      <button
+                        className="more"
+                        aria-label={l(
+                          `Select ${product.title[0]} · ${fmt(n)} ${gift ? 'boxes' : 'strips'}`,
+                          `选定${product.title[1]} · ${fmt(n)} ${gift ? '盒' : '条'}`,
+                        )}
+                        onClick={() => start(choice, undefined, 'product', n, variant.paper, variant)}
+                      >
+                        <span>{l('Select', '选定')}</span>
+                        <ArrowUpRight />
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -317,12 +323,6 @@ function Pricing({ l, start }) {
             'Indicative AUD prices include tea and custom printed packaging, EXW China. Freight and import charges are extra.',
             '澳元参考价含胶囊茶与定制印刷包装，按中国工厂交货价计算，运费及进口费用另计。',
           )}
-          <br />
-          {!gift &&
-            l(
-              '* Standard minimum 2,000 strips. We confirm smaller runs of 1,000 separately. The 1,000-strip estimate assumes all five teas in equal quantities and 300 gsm card.',
-              '* 标准起订量 2,000 条。1,000 条小单需另行确认，参考价按五款茶均分、300 克卡纸计算。',
-            )}
         </p>
       </div>
     </section>
@@ -340,10 +340,12 @@ function Faq({ l }) {
     [
       l('Which flavours can I order?', '有哪些茶味？'),
       Object.values(flavours)
-        .slice(0, 5)
         .map((a) => l(...a))
         .join(l(', ', '、')) +
-        l('. Choose a single flavour or an equal mix across your order.', '。可选一种茶，也可选五种均分。'),
+        l(
+          '. Select one flavour per design. For a mixed order, add details in the order notes.',
+          '。每款设计选择一种茶味，需要混装时请在询价备注中说明。',
+        ),
     ],
     [
       l('What can I customise?', '可以定制哪些部分？'),
@@ -393,7 +395,8 @@ function Faq({ l }) {
 }
 function Home({ l, cn, toggle, start, open, quantity, setQuantity }) {
   const [quote, setQuote] = useState(null)
-  const openQuote = (product = 'tent', count = quantity) => setQuote({ product, quantity: count, paper: 300 })
+  const openQuote = (product = 'tent', count = quantity) =>
+    setQuote({ product, quantity: count, ...standard })
   return (
     <>
       <Header {...{ l, cn, toggle, openQuote, open }} />
@@ -590,6 +593,7 @@ function App() {
             paper: state.paper ?? d.paper,
             quantity: state.quantity,
             flavour: state.flavour ?? d.flavour,
+            colour: state.colour ?? d.colour,
           },
           tab: state.tab,
         })
@@ -610,6 +614,7 @@ function App() {
         quantity: design.quantity,
         paper: design.paper,
         flavour: design.flavour,
+        colour: design.colour,
         resumed: !!design.updatedAt,
         tab,
       },
@@ -617,12 +622,13 @@ function App() {
       '#studio',
     )
   }
-  function start(id = 'tent', index = products[id].template, tab = 'product', qty, paper = 300) {
+  function start(id = 'tent', index = products[id].template, tab = 'product', qty, paper = 300, variant) {
     const d = makeDesign(id, index, tab === 'uploads')
     d.paper = paper
-    if (qty) {
-      d.quantity = qty
-      if (qty === 1000) d.flavour = 'mix'
+    if (qty) d.quantity = qty
+    if (variant) {
+      d.flavour = variant.flavour
+      d.colour = variant.colour
     }
     resume(d, tab)
   }
@@ -643,4 +649,13 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+const root = createRoot(document.getElementById('root'))
+if (location.pathname.replace(/\/$/, '') === '/admin') {
+  document.title = 'untea’d · 管理工作台'
+  import('./admin/Admin.jsx').then(({ default: Admin }) => root.render(<Admin />))
+} else
+  root.render(
+    <PublicCatalog>
+      <App />
+    </PublicCatalog>,
+  )

@@ -1,11 +1,12 @@
 import { Check } from '@phosphor-icons/react'
-import { fmt, products, tiers, price, quoteNote } from './data'
+import { fmt, quantities, price, quantityLabel, quoteNote } from './commerce'
+import { Availability, useCatalog } from './PublicCatalog'
 
 export function OrderOptions({ d, l, commit }) {
   const gift = d.product === 'gift',
-    p = products[d.product],
-    est = price(d),
-    note = quoteNote(d, l)
+    catalog = useCatalog(),
+    est = price(d, catalog, l),
+    note = quoteNote(d, l, catalog)
   return (
     <>
       <div className="field">
@@ -34,9 +35,9 @@ export function OrderOptions({ d, l, commit }) {
         />
       </label>
       <div className="qty-row" role="group" aria-label={l('Price breaks', '阶梯订量')}>
-        {tiers[p.tier].map(([n]) => (
+        {quantities(d, catalog).map((n) => (
           <button aria-pressed={d.quantity === n} key={n} onClick={() => commit({ quantity: n })}>
-            {n / 1000}k
+            {n % 1000 === 0 ? n / 1000 + 'k' : fmt(n)}
           </button>
         ))}
       </div>
@@ -47,9 +48,15 @@ export function OrderOptions({ d, l, commit }) {
       ) : (
         <>
           <p className="price-unit">
-            {fmt(d.quantity * (gift ? 15 : 3))} {l('cups', '杯')} · {est.unit}{' '}
-            {gift ? l('per box', '每盒') : l('per strip', '每条')}
+            {quantityLabel(d, l)}
+            {est.row && (
+              <>
+                {' '}
+                · {est.unit} {gift ? l('per box', '每盒') : l('per strip', '每条')}
+              </>
+            )}
           </p>
+          <Availability d={d} l={l} />
           {note && <p className="notice">{note}</p>}
         </>
       )}

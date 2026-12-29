@@ -5,7 +5,18 @@ import { faceLabels, maxSize } from './data'
 import { patchLayer } from './useDocument'
 import { Artwork } from './Artwork'
 import { panelGeometry, textRisk } from './geometry'
-export default function Workspace({ d: design, i, l, sel, select, switchFace, busy, focus, commit }) {
+export default function Workspace({
+  d: design,
+  i,
+  l,
+  sel,
+  select,
+  switchFace,
+  switchTab,
+  busy,
+  focus,
+  commit,
+}) {
   const [guide, setGuide] = useState(true)
   const [zoom, setZoom] = useState(1)
   const [boxes, setBoxes] = useState([])
@@ -107,7 +118,7 @@ export default function Workspace({ d: design, i, l, sel, select, switchFace, bu
                 if (found) {
                   e.currentTarget.setPointerCapture(e.pointerId)
                   dragStart(found, x, y)
-                } else select(null)
+                } else switchTab('background')
               }}
               onPointerMove={(e) => {
                 if (e.currentTarget.hasPointerCapture(e.pointerId)) dragMove(...locate(e))

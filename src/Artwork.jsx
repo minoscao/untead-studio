@@ -24,6 +24,11 @@ function imageFor(src) {
 export function imageView(file, page) {
   return file?.views?.[page] ?? file
 }
+// Older drafts only had ink. Stars were solid, the other closed shapes were outlines.
+export function shapePaint({ shape, ink, fill }) {
+  if (shape === 'line' || (shape === 'star' && fill === undefined)) return { fill: ink, stroke: null }
+  return { fill: fill ?? null, stroke: ink }
+}
 function fileFor(d, a) {
   return imageView(
     d.files.find((f) => f.name === a.file),
@@ -206,7 +211,7 @@ function layer(c, d, a, w) {
     height = rows.length * a.size * 1.16
     rows.forEach((s, i) => c.fillText(s, 0, (i - (rows.length - 1) / 2) * a.size * 11.6, w * 9.2))
   } else {
-    c.strokeStyle = c.fillStyle = a.ink
+    const { fill, stroke } = shapePaint(a)
     c.lineWidth = 0.46
     c.scale(a.size / 20, a.size / 20)
     c.beginPath()
@@ -227,8 +232,16 @@ function layer(c, d, a, w) {
         c.ellipse(0, -5, 2.8, 5, 0, 0, tau)
         c.rotate(tau / 7)
       }
-    if (a.shape === 'star' || a.shape === 'line') c.fill()
-    else c.stroke()
+    c.closePath()
+    if (fill) {
+      c.fillStyle = fill
+      c.fill()
+    }
+    if (stroke) {
+      c.strokeStyle = stroke
+      c.lineJoin = 'round'
+      c.stroke()
+    }
   }
   c.restore()
   return { ...a, width, height, compressed }

@@ -1,3 +1,4 @@
+import { useCatalog, Availability } from './PublicCatalog'
 import { useEffect, useState } from 'react'
 import { ArrowRight, CircleNotch, DownloadSimple } from '@phosphor-icons/react'
 import { products, price, fmt, faceLabels, colours, flavours, quoteNote } from './data'
@@ -12,7 +13,8 @@ export default function Preview({ d, l, close, order }) {
   const { low, unknown } = resolutionWarnings(d)
   const sides = (indices) => indices.map((n) => labels[n]).join(l(', ', '、'))
   const [risks, setRisks] = useState(null)
-  const note = quoteNote(d, l)
+  const catalog = useCatalog()
+  const note = quoteNote(d, l, catalog)
   useEffect(() => {
     let current = true
     riskFaces(d)
@@ -32,7 +34,7 @@ export default function Preview({ d, l, close, order }) {
       current = false
     }
   }, [d])
-  const est = price(d),
+  const est = price(d, catalog, l),
     p = products[d.product]
   async function download() {
     wait(true)
@@ -69,9 +71,15 @@ export default function Preview({ d, l, close, order }) {
             {l(...flavours[d.flavour])} · {l(...colours[d.colour])}
           </p>
           <p>
-            {fmt(d.quantity)} {d.product === 'gift' ? l('boxes', '盒') : l('strips', '条')} · {est.unit}{' '}
-            {d.product === 'gift' ? l('per box', '每盒') : l('per strip', '每条')}
+            {fmt(d.quantity)} {d.product === 'gift' ? l('boxes', '盒') : l('strips', '条')}{' '}
+            {est.row && (
+              <>
+                {' '}
+                · {est.unit} {d.product === 'gift' ? l('per box', '每盒') : l('per strip', '每条')}
+              </>
+            )}
           </p>
+          <Availability d={d} l={l} />
           <hr />
           <p>{l('Estimated total', '预估总价')}</p>
           <h3>{est.total}</h3>

@@ -1,3 +1,4 @@
+import { listen } from './listen.mjs'
 // Real canvas + real print rules. Drop one branch in memory per new page.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -20,7 +21,7 @@ const variants = [
 if (process.argv[2]) variants.unshift(['v1 text rule', 'legacy', 8])
 const vite = await createServer({ server: { middlewareMode: true, watch: null, hmr: false } })
 const server = httpServer(vite.middlewares)
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+await listen(server)
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   for (const [variant, branch, expectedMisses, replacement] of variants) {

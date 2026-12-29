@@ -1,3 +1,4 @@
+const { listen } = require('./listen.mjs')
 // One removed mechanism per browser context. No experiment switches are shipped to customers.
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
@@ -44,24 +45,24 @@ const changes = [
     'keepTea',
     'data.js',
     '{ ...d, product, faces }',
-    "{...d,product,faces,flavour:product==='gift'?'mix':d.flavour}",
+    "{...d,product,faces,flavour:product==='gift'?'jasmine':d.flavour}",
     'switches',
   ],
   ['sideLossCheck', 'Studio.jsx', 'losesFaces(d, id)', 'false', 'switches'],
   ['slowDraft', 'useDraft.js', 'setTimeout(flush, writeDelay)', 'setTimeout(flush, 700)', 'recovery'],
-  ['quoteDisclosure', 'Preview.jsx', 'quoteNote(d, l)', "''", 'smallRun,paper'],
+  ['quoteDisclosure', 'Preview.jsx', 'quoteNote(d, l, catalog)', "''", 'smallRun,paper'],
 ]
 async function serve() {
   if (baseline) {
     const { createOrderServer } = await import('../server.mjs')
     server = await createOrderServer({ distDir: resolve(baseline, 'dist'), ordersDir: 'tmp/review/orders' })
-    await new Promise((r) => server.listen(0, '127.0.0.1', r))
+    await listen(server)
     return 'http://127.0.0.1:' + server.address().port
   }
   const { createServer } = await import('vite')
   const vite = await createServer({
     cacheDir: 'node_modules/.vite-editor',
-    server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+    server: { host: '127.0.0.1', port: 25673, hmr: false, watch: null },
     plugins: [
       {
         name: 'isolated-editor-controls',
@@ -251,7 +252,7 @@ const cases = {
     await click('1k')
     await click('Preview')
     const note = await p.locator('.proof-details').innerText()
-    return [Number(note.includes('300 gsm') && note.includes('five') && note.includes('1,000'))]
+    return [Number(note.includes('300 gsm') && note.includes('confirm pricing') && note.includes('1,000'))]
   },
   async paper(p, click) {
     await click('Start designing')
@@ -262,8 +263,8 @@ const cases = {
     return [
       Number(
         note.includes('400 gsm') &&
-          note.includes('2,000') &&
-          note.includes('paper and quantity') &&
+          note.includes('2,999') &&
+          note.includes('confirm pricing') &&
           !note.includes('300 gsm'),
       ),
     ]

@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { ArrowUpRight, ArrowRight, UploadSimple } from '@phosphor-icons/react'
-import { fmt, price, products, productIds, tiers, faceLabels } from './data'
+import { fmt, price, products, productIds, faceLabels } from './data'
+import { presets } from './commerce'
+import { standard, VariantFields, useCatalog } from './PublicCatalog'
 import { GuideLink } from './PrintGuide'
 import { OrderOptions } from './OrderOptions'
 import { Modal } from './ui'
 import './catalogue.css'
 
 // Compare the same order quantity across formats. Boxes and strips have different unit sizes.
-const quantities = [...new Set(tiers.flat().map((row) => row[0]))].sort((a, b) => a - b)
 
 export function Packaging({ l, quantity, setQuantity, openQuote }) {
+  const catalog = useCatalog()
   return (
     <section className="wrap section packaging" id="packaging">
       <div className="section-head">
@@ -21,7 +23,7 @@ export function Packaging({ l, quantity, setQuantity, openQuote }) {
         >
           <span>{l('Order quantity', '订购数量')}</span>
           <div>
-            {quantities.map((q) => (
+            {presets.map((q) => (
               <button key={q} aria-pressed={q === quantity} onClick={() => setQuantity(q)}>
                 {fmt(q)}
               </button>
@@ -32,7 +34,7 @@ export function Packaging({ l, quantity, setQuantity, openQuote }) {
       <div className="product-row">
         {productIds.map((id) => {
           const p = products[id]
-          const rate = price({ product: id, quantity, paper: 300, flavour: 'mix' })
+          const rate = price({ product: id, quantity, ...standard }, catalog, l)
           const each = id === 'gift' ? l('per box', '每盒') : l('per strip', '每条')
           return (
             <button
@@ -51,7 +53,7 @@ export function Packaging({ l, quantity, setQuantity, openQuote }) {
               <span>{l(...p.desc)}</span>
               <small>{p.size} mm</small>
               <div className="product-rate">
-                <b>{rate.unit}</b> {each}
+                <b>{rate.unit}</b> {rate.row && each}
               </div>
             </button>
           )
@@ -60,14 +62,9 @@ export function Packaging({ l, quantity, setQuantity, openQuote }) {
       <div className="rate-caption">
         <p aria-live="polite">
           {l(
-            `Estimates for ${fmt(quantity)} strips or boxes. One strip makes 3 cups, one box makes 15.`,
-            `按 ${fmt(quantity)} 条或盒估算，每条 3 杯，每盒 15 杯。`,
+            `For ${fmt(quantity)} strips or boxes with Jasmine Green Tea, white capsules and 300 gsm card. Select a format to change the options.`,
+            `按 ${fmt(quantity)} 条或盒、茉莉绿茶、白色胶囊和 300 克卡纸对比。选择款式可更换配置。`,
           )}
-          {quantity === 1000 &&
-            l(
-              ' Small card runs need confirmation and assume 300 gsm stock with all five teas in equal quantities.',
-              ' 卡纸小单按 300 克纸、五种茶均分估算，需另行核价。',
-            )}
         </p>
         <a href="#pricing" className="more">
           {l('Full pricing', '完整价格表')} <ArrowRight />
@@ -81,9 +78,9 @@ export function QuickQuote({ initial, l, start, close }) {
   const [options, setOptions] = useState(initial)
   const { product, quantity, paper } = options
   const item = products[product]
-  const estimate = price(options)
+  const estimate = price(options, useCatalog(), l)
   const commit = (changes) => setOptions((current) => ({ ...current, ...changes }))
-  const proceed = (tab) => start(product, undefined, tab, quantity, paper)
+  const proceed = (tab) => start(product, undefined, tab, quantity, paper, options)
   return (
     <Modal wide title={l('Quick estimate', '快速估价')} close={close}>
       <div className="quick-quote">
@@ -114,6 +111,7 @@ export function QuickQuote({ initial, l, start, close }) {
           <p className="quote-size">
             {item.size} mm · {faceLabels(product, l).length} {l('printable sides', '个印刷面')}
           </p>
+          <VariantFields d={options} commit={commit} l={l} />
           <OrderOptions d={options} commit={commit} l={l} />
           <div className="quote-total" aria-live="polite">
             <span>{l('Estimated total', '预估总价')}</span>

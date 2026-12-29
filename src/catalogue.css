@@ -461,3 +461,73 @@
     margin-top: 12px;
   }
 }
+.variant-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.variant-fields label {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.variant-fields select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--green);
+  padding: 8px;
+  min-height: 40px;
+  border-radius: 8px;
+  font: inherit;
+}
+.prices .variant-fields {
+  grid-template-columns: 2fr 1.4fr 1fr;
+  max-width: 720px;
+  margin: 0 auto 20px;
+  text-align: left;
+}
+.availability {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0;
+  line-height: 1.45;
+}
+.availability[data-level='empty'] {
+  color: #994324;
+}
+.availability[data-level='available'] {
+  color: var(--green);
+}
+.studio .qty-row,
+.quick-quote .qty-row {
+  flex-wrap: wrap;
+}
+.studio .qty-row button,
+.quick-quote .qty-row button {
+  min-width: 44px;
+}
+@media (max-width: 600px) {
+  .prices .variant-fields {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .prices .variant-fields label:first-child {
+    grid-column: 1/-1;
+  }
+  .variant-fields {
+    gap: 8px;
+  }
+  .variant-fields label,
+  .variant-fields select {
+    font-size: 12px;
+  }
+  .variant-fields select {
+    padding: 4px;
+  }
+}

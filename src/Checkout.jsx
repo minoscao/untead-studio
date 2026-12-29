@@ -1,3 +1,4 @@
+import { useCatalog, Availability } from './PublicCatalog'
 import React, { useState } from 'react'
 import {
   ArrowRight,
@@ -72,7 +73,9 @@ export default function Checkout({ d, l, close, finish }) {
   const files = orderFiles(d)
   const product = products[d.product]
   const box = d.product === 'gift'
-  const quote = price(d)
+  const current = useCatalog()
+  const catalog = receipt?.catalog ?? current
+  const quote = price(d, catalog, l)
   const unit = box ? l('boxes', '盒') : l('strips', '条')
   const title = l(...product.title)
   const qty = `${fmt(d.quantity)} ${unit}`
@@ -90,7 +93,7 @@ export default function Checkout({ d, l, close, finish }) {
       '中国工厂交货（EXW），运费及进口费用另计。最终价格按印稿、茶味和包装另行核定。',
     ),
   ]
-  const note = quoteNote(d, l)
+  const note = quoteNote(d, l, catalog)
   if (note) conditions.push(note)
   const optional = <span>{l('optional', '选填')}</span>
 
@@ -102,10 +105,14 @@ export default function Checkout({ d, l, close, finish }) {
     setError('')
     try {
       let pending = pendingRequests.get(d)
-      if (!pending || JSON.stringify(pending.contact) !== JSON.stringify(contact)) {
+      if (
+        !pending ||
+        pending.totalCents !== quote.totalCents ||
+        JSON.stringify(pending.contact) !== JSON.stringify(contact)
+      ) {
         const preview = await proof({ ...d, files }, l)
-        const body = JSON.stringify(orderPayload(d, contact, preview))
-        pending = { contact, preview, body }
+        const body = JSON.stringify(orderPayload(d, contact, preview, catalog))
+        pending = { contact, preview, body, totalCents: quote.totalCents }
         pendingRequests.set(d, pending)
       }
       const response = await fetch('/api/orders', {
@@ -120,6 +127,7 @@ export default function Checkout({ d, l, close, finish }) {
       }
       const result = await response.json()
       if (!response.ok || !result.id) {
+        if (response.status === 409) window.dispatchEvent(new Event('catalog-refresh'))
         const messages = {
           409: l(
             'The request no longer matches. Save your design, reload and check the estimate before retrying.',
@@ -139,7 +147,7 @@ export default function Checkout({ d, l, close, finish }) {
         )
         return
       }
-      setReceipt({ ...result, preview: pending.preview, contact })
+      setReceipt({ ...result, preview: pending.preview, contact, catalog })
       pendingRequests.delete(d)
     } catch {
       setError(
@@ -243,6 +251,7 @@ export default function Checkout({ d, l, close, finish }) {
               {l('Original files to attach', '将附上原稿')} · {files.map((file) => file.name).join(', ')}
             </p>
           )}
+          <Availability d={d} l={l} />
           <div className="checkout-total">
             <span>{totalLabel}</span>
             <strong>{quote?.total || '—'}</strong>

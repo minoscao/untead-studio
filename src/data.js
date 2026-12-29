@@ -9,7 +9,6 @@ export const products = {
     slot: [15, 35],
     desc: ['Guest rooms & cafés', '酒店客房与咖啡馆'],
     template: 0,
-    tier: 1,
   },
   hang: {
     title: ['Hang card', '吊挂卡'],
@@ -20,7 +19,6 @@ export const products = {
     slot: [15, 64],
     desc: ['Retail displays & souvenirs', '零售陈列与纪念品'],
     template: 4,
-    tier: 0,
   },
   fold: {
     title: ['Folded card', '对折卡'],
@@ -31,7 +29,6 @@ export const products = {
     slot: [15, 22.5],
     desc: ['Welcome notes & favours', '迎宾卡与婚礼回礼'],
     template: 2,
-    tier: 0,
   },
   gift: {
     title: ['Gift box', '五条装礼盒'],
@@ -39,9 +36,8 @@ export const products = {
     flat: '223 × 353',
     size: '95 × 64 × 44–66',
     panel: [95, 65.8],
-    desc: ['Gifts & retail · 15 cups', '商务礼赠与零售 · 15 杯'],
+    desc: ['Gifts & retail · 5 strips', '商务礼赠与零售 · 5 条装'],
     template: 5,
-    tier: 2,
   },
   flat: {
     title: ['Flat card', '平卡'],
@@ -52,7 +48,6 @@ export const products = {
     slot: [13, 40],
     desc: ['Conferences & events', '会议与活动'],
     template: 3,
-    tier: 0,
   },
   door: {
     title: ['Door hanger', '门挂卡'],
@@ -63,7 +58,6 @@ export const products = {
     slot: [7, 105],
     desc: ['Turndown service', '酒店夜床服务'],
     template: 1,
-    tier: 1,
   },
 }
 export const productIds = Object.keys(products)
@@ -166,78 +160,31 @@ export const colours = {
   blue: ['Light blue', '浅蓝', '#b2cce4', 1469],
 }
 export const flavours = {
+  rose: ['Rose', '玫瑰花'],
+  gardenia: ['Gardenia Green Tea', '栀香绿茶'],
+  dahongpao: ['Da Hong Pao', '大红袍'],
+  guapian: ['Lu’an Guapian', '六安瓜片'],
+  dancong: ['Phoenix Dancong', '凤凰单丛'],
+  white: ['White Tea', '白茶'],
+  dianhong: ['Yunnan Black Tea', '滇红'],
+  citrus: ['Citrus Pu-erh', '青柑普洱'],
+  osmanthus: ['Osmanthus Oolong', '桂花乌龙'],
+  honey: ['Honey Black Tea', '蜜香红茶'],
   jasmine: ['Jasmine Green Tea', '茉莉绿茶'],
   peach: ['Peach Oolong', '蜜桃乌龙'],
-  citrus: ['Citrus Pu-erh', '青柑普洱'],
-  white: ['Shoumei White Tea', '寿眉白茶'],
-  rose: ['Rose', '玫瑰'],
-  mix: ['All five · equal mix', '五款均分'],
+  tieguanyin: ['Tieguanyin', '铁观音'],
+  earlgrey: ['Earl Grey', '伯爵红茶'],
+  longjing: ['Longjing', '龙井'],
+  lemon: ['Lemon Black Tea', '柠檬红茶'],
+  chrysanthemum: ['Chrysanthemum', '菊花'],
 }
-export const tiers = [
-  [
-    [1000, 3.15, 3.75],
-    [2000, 2.8, 3.25],
-    [5000, 2.45, 2.6],
-    [10000, 2.35, 2.45],
-    [50000, 2.15, 2.25],
-  ],
-  [
-    [1000, 3.55, 5.85],
-    [2000, 3.25, 4.25],
-    [5000, 2.6, 3.15],
-    [10000, 2.4, 2.7],
-    [50000, 2.25, 2.4],
-  ],
-  [
-    [1000, 13.6, 16.65],
-    [5000, 12, 13.4],
-    [10000, 11.35, 12.35],
-    [50000, 10.75, 11.4],
-  ],
-]
-export const fmt = (n) => n.toLocaleString('en-AU', { maximumFractionDigits: 2 })
-export const range = (row, q = 1) =>
-  'A$' +
-  row
-    .slice(1)
-    .map((v) =>
-      (v * q).toLocaleString('en-AU', { minimumFractionDigits: q === 1 ? 2 : 0, maximumFractionDigits: 2 }),
-    )
-    .join('–')
-export const validQty = (q) => Number.isInteger(q) && q >= 1000 && q <= 1000000
-export function price(d) {
-  if (!validQty(d.quantity)) return null
-  const row = tiers[products[d.product].tier].findLast((a) => d.quantity >= a[0])
-  return {
-    row,
-    total: range(row, d.quantity),
-    unit: range(row),
-    approx:
-      d.quantity !== row[0] ||
-      d.paper === 400 ||
-      (row[0] === 1000 && d.product !== 'gift' && d.flavour !== 'mix'),
-  }
-}
-export function quoteNote(d, l) {
-  const quote = price(d)
-  if (!quote) return ''
-  if (d.product !== 'gift' && d.quantity < 2000)
-    return l(
-      'Small run, subject to confirmation. The 1,000-strip estimate assumes 300 gsm card and an equal mix of all five teas.',
-      '小单需另行核价。参考价按 1,000 条、300 克纸、五种茶均分计算。',
-    )
-  if (!quote.approx) return ''
-  const count = fmt(quote.row[0])
-  const unit = d.product === 'gift' ? 'boxes' : 'strips'
-  return l(
-    `Based on the rate for ${count} ${unit}. We’ll confirm the price for your paper and quantity.`,
-    `按 ${count} ${d.product === 'gift' ? '盒' : '条'}的单价估算，纸张和数量需另行核价。`,
-  )
-}
+export { price, fmt, validQty, quoteNote, stockKey, stripsPerUnit } from './commerce.js'
 export function hasArtwork(design) {
   return design.faces.some(
     (face) =>
-      face.motif !== 'none' || face.layers.some((layer) => layer.type !== 'text' || layer.text.trim()),
+      face.customBackground ||
+      face.motif !== 'none' ||
+      face.layers.some((layer) => layer.type !== 'text' || layer.text.trim()),
   )
 }
 export const maxSize = (type) => ({ image: 270, text: 28, shape: 108 })[type]
@@ -267,7 +214,9 @@ function panelSources(d, product) {
 }
 export function losesFaces(d, product) {
   const kept = panelSources(d, product)
-  return d.faces.some((face, i) => !kept.includes(i) && (face.layers.length || face.motif !== 'none'))
+  return d.faces.some(
+    (face, i) => !kept.includes(i) && (face.layers.length || face.customBackground || face.motif !== 'none'),
+  )
 }
 export function typeLayer(text, x, y, size, ink, font) {
   return { id: crypto.randomUUID(), type: 'text', text, x, y, size, ink, font, angle: 0 }
@@ -322,7 +271,7 @@ export function makeDesign(product = 'tent', index = products[product].template,
     template: blank ? null : index,
     paper: 300,
     quantity: product === 'gift' ? 1000 : 2000,
-    flavour: product === 'gift' ? 'mix' : 'jasmine',
+    flavour: 'jasmine',
     colour: t.colour,
     faces,
     files: [],

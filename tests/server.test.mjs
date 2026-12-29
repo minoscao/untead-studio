@@ -1,3 +1,4 @@
+import { listen } from './listen.mjs'
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { mkdtemp, mkdir, rm, writeFile, readFile, readdir } from 'node:fs/promises'
@@ -24,8 +25,7 @@ async function setup(t) {
   await mkdir(distDir)
   await writeFile(join(distDir, 'index.html'), 'Test page')
   const server = await createOrderServer({ ordersDir, distDir })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
+  await listen(server)
   t.after(async () => {
     server.close()
     await once(server, 'close')
@@ -134,13 +134,13 @@ test('order snapshot uses selected layers once and preserves selected pages', as
 
 test('saved quantities, pricing and dimensions follow catalogue for every format', async (t) => {
   const { post, ordersDir } = await setup(t)
-  for (const [product, total, panelCount] of [
-    ['tent', 'A$6,500–8,500', 2],
-    ['door', 'A$6,500–8,500', 2],
-    ['flat', 'A$5,600–6,500', 2],
-    ['hang', 'A$5,600–6,500', 2],
-    ['fold', 'A$5,600–6,500', 4],
-    ['gift', 'A$13,600–16,650', 2],
+  for (const [product, panelCount] of [
+    ['tent', 2],
+    ['door', 2],
+    ['flat', 2],
+    ['hang', 2],
+    ['fold', 4],
+    ['gift', 2],
   ]) {
     const body = orderPayload(makeDesign(product), contact, preview)
     assert.equal((await post({ ...body, expectedTotal: 'obsolete' })).status, 409)
@@ -149,7 +149,10 @@ test('saved quantities, pricing and dimensions follow catalogue for every format
     assert.equal(response.status, 201)
     const { id } = await response.json()
     const { design } = JSON.parse(await readFile(join(ordersDir, id, 'order.json')))
-    assert.equal(design.indicativeAUD.total, total)
+    assert.equal(design.indicativeAUD.total, null)
+    assert.equal(design.inventory.strips, product === 'gift' ? 5000 : 2000)
+    assert.equal(design.inventory.status, 'unchecked')
+    assert.equal(design.sku, [product, 300, design.flavour, design.colour].join('.'))
     assert.equal(design.panels.length, panelCount)
     assert.equal(design.specifications.capsulesPerUnit, product === 'gift' ? 15 : 3)
   }

@@ -10,7 +10,7 @@
     "deploy": "wrangler deploy",
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/browser.cjs",
+    "test:browser": "node tests/browser.cjs && node tests/art-tools.cjs && node tests/catalog-browser.mjs",
     "test:ablation": "node tests/landing.cjs && node tests/compare.cjs && node tests/editor.cjs && node tests/geometry.mjs && node --test tests/order-ablation.mjs && node tests/order-browser.mjs && node tests/order-browser.mjs --fresh-id",
     "check": "pnpm run build && pnpm run test && pnpm run test:browser && pnpm run test:ablation"
   },

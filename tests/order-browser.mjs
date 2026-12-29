@@ -1,3 +1,4 @@
+import { listen } from './listen.mjs'
 import { chromium } from 'playwright'
 import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -16,8 +17,7 @@ const ordersDir = join(scratch, 'orders')
 const server = await createOrderServer({ ordersDir, distDir: process.env.ORDER_TEST_DIST })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
+  await listen(server)
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(9000)
   await page.goto('http://127.0.0.1:' + server.address().port)

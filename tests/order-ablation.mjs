@@ -1,3 +1,4 @@
+import { listen } from './listen.mjs'
 // Each experiment runs a fresh copy of the current modules in an OS temporary directory.
 // A changed source marker fails the test instead of silently testing an unchanged control.
 import { test } from 'node:test'
@@ -17,10 +18,9 @@ const originalOrder = (await readFile(new URL('../src/order.js', import.meta.url
 const originalParser = (await readFile(new URL('../server/order.mjs', import.meta.url), 'utf8'))
   .replace("'../src/data.js'", "'" + dataUrl + "'")
   .replace("'../src/order.js'", "'./order.mjs'")
-const server = (await readFile(new URL('../server.mjs', import.meta.url), 'utf8')).replace(
-  "'./server/order.mjs'",
-  "'./parser.mjs'",
-)
+const server = (await readFile(new URL('../server.mjs', import.meta.url), 'utf8'))
+  .replace("'./server/order.mjs'", "'./parser.mjs'")
+  .replaceAll("'./server/", "'" + new URL('../server/', import.meta.url).href)
 const contact = { name: 'Test', email: 'test@example.org', postcode: '3000' }
 const png =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO1NnGQAAAAASUVORK5CYII='
@@ -48,8 +48,7 @@ async function run(t, marker, replacement) {
   const { orderPayload } = await import(pathToFileURL(join(dir, 'order.mjs')))
   const { createOrderServer } = await import(pathToFileURL(join(dir, 'server.mjs')))
   const app = await createOrderServer()
-  app.listen(0, '127.0.0.1')
-  await once(app, 'listening')
+  await listen(app)
   try {
     const post = (payload) =>
       fetch('http://127.0.0.1:' + app.address().port + '/api/orders', {
@@ -91,7 +90,7 @@ async function run(t, marker, replacement) {
       const { id } = await res.json()
       const saved = JSON.parse(await readFile(join(dir, 'orders', id, 'order.json'), 'utf8'))
       if (
-        saved.design.indicativeAUD?.total === price(design).total &&
+        saved.design.indicativeAUD?.totalCents === price(design).totalCents &&
         saved.design.panels?.length === design.faces.length
       )
         correct++
@@ -128,7 +127,7 @@ test('order processing, one mechanism removed per comparison', async (t) => {
       'designJSON.length',
       { multibyteStatus: 201 },
     ],
-    ['no estimate comparison', 'expected === facts.indicativeAUD.total', 'true', { acceptedStale: 6 }],
+    ['no estimate comparison', 'expected === facts.indicativeAUD.totalCents', 'true', { acceptedStale: 6 }],
     ['no catalogue snapshot', 'design: { ...design, ...facts }', 'design', { correct: 0 }],
   ]) {
     results[name] = await run(t, marker, replacement)

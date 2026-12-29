@@ -5,8 +5,8 @@ const changes = [
   ['quantity', 'openQuote(id, quantity)', 'openQuote(id, 2000)'],
   [
     'paper',
-    'start(product, undefined, tab, quantity, paper)',
-    'start(product, undefined, tab, quantity, 300)',
+    'start(product, undefined, tab, quantity, paper, options)',
+    'start(product, undefined, tab, quantity, 300, options)',
   ],
 ]
 const controls = {
@@ -84,7 +84,7 @@ async function run() {
   const { createServer } = await import('vite')
   const vite = await createServer({
     cacheDir: 'node_modules/.vite-compare',
-    server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+    server: { host: '127.0.0.1', port: 25673, hmr: false, watch: null },
     plugins: [controls],
   })
   let browser

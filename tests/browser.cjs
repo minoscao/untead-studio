@@ -1,3 +1,4 @@
+const { listen } = require('./listen.mjs')
 const { chromium } = require('playwright')
 const fs = require('node:fs'),
   assert = require('node:assert/strict')
@@ -35,7 +36,7 @@ async function screenWidths(p, label) {
   const dir = 'tmp/qa-orders'
   fs.mkdirSync('tmp', { recursive: true })
   s = await createOrderServer({ ordersDir: dir })
-  await new Promise((r) => s.listen(0, '127.0.0.1', r))
+  await listen(s)
   const url = 'http://127.0.0.1:' + s.address().port
   b = await chromium.launch({ channel: 'chrome', headless: true })
   const p = await b.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })

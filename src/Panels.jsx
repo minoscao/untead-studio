@@ -5,6 +5,8 @@ import {
   Copy,
   UploadSimple,
   TextB,
+  ArrowRight,
+  PaintBucket,
   ArrowUp,
   ArrowDown,
   ArrowsInSimple,
@@ -32,7 +34,7 @@ import {
   designCentre,
   typeLayer,
 } from './data'
-import { Artwork, fonts, imageView } from './Artwork'
+import { Artwork, fonts, imageView, shapePaint } from './Artwork'
 import { OrderOptions } from './OrderOptions'
 import { IconButton } from './ui'
 import { readArtwork, changePage } from './storage'
@@ -54,10 +56,10 @@ const palette = [
   '#181919',
   '#ecc47d',
 ]
-function Swatches({ label, ink, onChange, l }) {
+function Swatches({ label, ink, onChange, l, clearLabel, canClear }) {
   return (
-    <div className="field">
-      <span>{label}</span>
+    <div className={clearLabel ? 'shape-paint' : 'field'} role="group" aria-label={label}>
+      {!clearLabel && <span>{label}</span>}
       <div className="ink-row">
         {palette.map((c) => (
           <button
@@ -69,25 +71,49 @@ function Swatches({ label, ink, onChange, l }) {
             onClick={() => onChange(c)}
           />
         ))}
+        {clearLabel && (
+          <button
+            className="no-paint"
+            aria-label={clearLabel}
+            title={canClear ? clearLabel : l('Keep a fill or an outline visible', '至少保留填色或描边')}
+            disabled={!canClear}
+            aria-pressed={!ink}
+            onClick={() => onChange(null)}
+          />
+        )}
         <label className="paint-input">
-          <input type="color" value={ink} aria-label={label} onChange={(e) => onChange(e.target.value)} />
+          <input
+            type="color"
+            value={ink || '#ffffff'}
+            aria-label={label}
+            onChange={(e) => onChange(e.target.value, true)}
+          />
           <Plus size={14} />
         </label>
       </div>
       <div className="hex">
-        <span style={{ background: ink }} />
+        <span className={ink ? '' : 'no-paint'} style={{ background: ink || undefined }} />
         <input
           aria-label={label + ' HEX'}
-          key={ink}
-          defaultValue={ink}
+          key={label + ink}
+          defaultValue={ink || ''}
+          placeholder={l('None', '无')}
           maxLength={7}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.target.blur()
           }}
           onBlur={(e) => {
-            const val = e.target.value.trim().replace(/^#/, '')
-            if (/^[0-9a-fA-F]{6}$/.test(val)) onChange('#' + val)
-            else e.target.value = ink
+            let val = e.target.value.trim().replace(/^#/, '')
+            if (val.length === 3)
+              val = val
+                .split('')
+                .map((c) => c + c)
+                .join('')
+            if (/^[0-9a-fA-F]{6}$/.test(val)) {
+              const next = '#' + val.toLowerCase()
+              e.target.value = next
+              if (next !== ink) onChange(next)
+            } else e.target.value = ink || ''
           }}
         />
         <small>{l('Custom colour', '自定义颜色')}</small>
@@ -132,6 +158,11 @@ function Product({ d, i, l, commit, chooseProduct }) {
       <label className="field">
         <span>{l('Tea flavour', '茶味')}</span>
         <select value={d.flavour} onChange={(e) => commit({ flavour: e.target.value })}>
+          {!Object.hasOwn(flavours, d.flavour) && (
+            <option disabled value={d.flavour}>
+              {l('Choose a tea for this saved draft', '旧草稿，请重新选择茶味')}
+            </option>
+          )}
           {Object.entries(flavours).map(([k, a]) => (
             <option key={k} value={k}>
               {l(...a)}
@@ -167,7 +198,16 @@ function Product({ d, i, l, commit, chooseProduct }) {
     </>
   )
 }
-function TemplatePanel({ d, l, commit, switchFace }) {
+function BackgroundLink({ f, l, switchTab }) {
+  return (
+    <button className="panel-btn background-link" onClick={() => switchTab('background')}>
+      <span style={{ background: f.bg }} />
+      {l('Edit background', '编辑背景')}
+      <ArrowRight />
+    </button>
+  )
+}
+function TemplatePanel({ d, l, commit, switchFace, f, switchTab }) {
   const choices = useMemo(
     () => templates.map((_, i) => ({ ...makeDesign(d.product, i), colour: d.colour })),
     [d.product, d.colour],
@@ -179,6 +219,7 @@ function TemplatePanel({ d, l, commit, switchFace }) {
   }
   return (
     <>
+      <BackgroundLink {...{ f, l, switchTab }} />
       <p>
         {l(
           'Replace the artwork on all sides. Undo to restore your last design.',
@@ -209,18 +250,22 @@ function Layers({ s, filter }) {
       {[...f.layers]
         .reverse()
         .filter((a) => !filter || a.type === filter)
-        .map((a) => (
-          <button aria-pressed={a.id === sel?.id} key={a.id} onClick={() => select(a)}>
-            {a.type === 'text' ? <TextT /> : a.type === 'image' ? <ImageSquare /> : <Square />}
-            <span>
-              {a.type === 'text'
-                ? a.text || l('Empty text', '空文字')
-                : a.type === 'image'
-                  ? a.file
-                  : shapeName(a.shape, l)}
-            </span>
-          </button>
-        ))}
+        .map((a) => {
+          const Icon =
+            a.type === 'text' ? TextT : a.type === 'image' ? ImageSquare : (symbols[a.shape] ?? Square)
+          return (
+            <button aria-pressed={a.id === sel?.id} key={a.id} onClick={() => select(a)}>
+              <Icon />
+              <span>
+                {a.type === 'text'
+                  ? a.text || l('Empty text', '空文字')
+                  : a.type === 'image'
+                    ? a.file
+                    : shapeName(a.shape, l)}
+              </span>
+            </button>
+          )
+        })}
     </div>
   )
 }
@@ -280,7 +325,7 @@ function TextPanel({ s }) {
             l={l}
             label={l('Text colour', '文字颜色')}
             ink={sel.ink}
-            onChange={(ink) => update({ ink })}
+            onChange={(ink, merge = false) => update({ ink }, merge)}
           />
         </>
       )}
@@ -349,6 +394,46 @@ const symbols = { star: Sparkle, flower: Flower, circle: Circle, box: Square, li
 function shapeName(k, l) {
   return l(k, { star: '星形', flower: '花朵', circle: '圆形', box: '方框', line: '直线' }[k])
 }
+function ShapePaint({ sel, update, l }) {
+  const [outline, setOutline] = useState(false)
+  if (sel.shape === 'line') {
+    return (
+      <Swatches
+        l={l}
+        label={l('Line colour', '线条颜色')}
+        ink={sel.ink}
+        onChange={(ink, merge = false) => update({ ink }, merge)}
+      />
+    )
+  }
+  const { fill, stroke } = shapePaint(sel)
+  const fillLabel = l('Fill', '填色')
+  const strokeLabel = l('Outline', '描边')
+  return (
+    <>
+      <div className="choice paint-choice">
+        <button aria-pressed={!outline} onClick={() => setOutline(false)}>
+          <span className={fill ? '' : 'no-paint'} style={{ background: fill || undefined }} />
+          {fillLabel}
+        </button>
+        <button aria-pressed={outline} onClick={() => setOutline(true)}>
+          <span className={stroke ? 'paint-stroke' : 'no-paint'} style={{ color: stroke || undefined }} />
+          {strokeLabel}
+        </button>
+      </div>
+      <Swatches
+        l={l}
+        label={outline ? strokeLabel : fillLabel}
+        ink={outline ? stroke : fill}
+        clearLabel={outline ? l('No outline', '无描边') : l('No fill', '无填色')}
+        canClear={!!(outline ? fill : stroke)}
+        onChange={(value, merge = false) =>
+          update(outline ? { ink: value, fill } : { fill: value, ink: stroke }, merge)
+        }
+      />
+    </>
+  )
+}
 function Graphics({ s }) {
   const { sel, f, add, l, update } = s
   return (
@@ -367,21 +452,55 @@ function Graphics({ s }) {
           </IconButton>
         ))}
       </div>
-      <Layers s={s} filter="shape" />
       {sel?.type === 'shape' && (
         <>
+          <ShapePaint key={sel.id} {...{ sel, update, l }} />
           <Transform s={s} />
-          <Swatches l={l} label={l('Colour', '图形颜色')} ink={sel.ink} onChange={(ink) => update({ ink })} />
         </>
       )}
+      <Layers s={s} filter="shape" />
     </>
   )
 }
 function Background({ s }) {
-  const { l, f, patch } = s
+  const { d, i, l, f, patch, commit, toast, switchTab } = s
+  const { bg, motif, accent } = f
+  const original = templates[d.template]?.bg ?? '#fffdf7'
+  const colour = (bg) => ({ bg, customBackground: bg !== original })
+  const same = d.faces.every((face) => face.bg === bg && face.motif === motif && face.accent === accent)
+  const applyAll = () => {
+    commit({ faces: d.faces.map((face) => ({ ...face, ...colour(bg), motif, accent })) })
+    toast(l('Background applied to all sides.', '背景已应用到所有面。'))
+  }
   return (
     <>
-      <Swatches l={l} label={l('Paper colour', '底色')} ink={f.bg} onChange={(bg) => patch({ bg })} />
+      <div className="background-head">
+        <strong>{faceLabels(d.product, l)[i]}</strong>
+        <button className="panel-btn solid" disabled={same} onClick={applyAll}>
+          <PaintBucket />
+          {l('Apply to all sides', '应用到所有面')}
+        </button>
+      </div>
+      <p>
+        {l(
+          'Copy the colour and illustration, keeping text and images in place.',
+          '复制底色和插画，保留各面原有文字和图片。',
+        )}
+      </p>
+      <Swatches
+        l={l}
+        label={l('Paper colour', '底色')}
+        ink={bg}
+        onChange={(value, merge) => patch(colour(value), merge)}
+      />
+      {f.layers.some((a) => a.type === 'image') && (
+        <p className="notice">
+          {l('Images can cover the paper colour.', '图片可能遮住底色。')}{' '}
+          <button className="image-link" onClick={() => switchTab('uploads')}>
+            {l('Edit images', '编辑图片')}
+          </button>
+        </p>
+      )}
       <label className="field">
         <span>{l('Illustration', '装饰插画')}</span>
         <select value={f.motif} onChange={(e) => patch({ motif: e.target.value })}>
@@ -406,55 +525,95 @@ function Background({ s }) {
         </select>
       </label>
       {f.motif !== 'none' && (
-        <Swatches
-          l={l}
-          label={l('Illustration colour', '插画颜色')}
-          ink={f.accent}
-          onChange={(accent) => patch({ accent })}
-        />
+        <>
+          <Swatches
+            l={l}
+            label={l('Illustration colour', '插画颜色')}
+            ink={f.accent}
+            onChange={(accent, merge) => patch({ accent }, merge)}
+          />
+          <button className="panel-btn remove-motif" onClick={() => patch({ motif: 'none' })}>
+            <Trash />
+            {l('Remove illustration', '移除插画')}
+          </button>
+        </>
       )}
+      <button className="panel-btn image-background" onClick={() => switchTab('uploads')}>
+        <ImageSquare />
+        {l('Choose a background image', '选择背景图片')}
+      </button>
+      <p>
+        {l(
+          'Select a file in Uploads, then choose “Use as background”.',
+          '在上传面板中选择文件，再点击“设为背景图”。',
+        )}
+      </p>
     </>
   )
 }
 function Uploads({ s }) {
-  const { d, f, i, l, add, sel, commit, update, busy, markBusy } = s
+  const { d, f, i, l, add, sel, commit, update, busy, markBusy, patch } = s
   const input = useRef()
   const [error, fail] = useState('')
   const file = d.files.find((a) => a.name === sel?.file)
   const view = imageView(file, sel?.page)
   const resolution = imageResolution(file, sel?.size)
   const [w, h] = panelSize(d.product, i)
-  function useFile(file) {
+  function imageLayer(file, index = 0, count = 1) {
     const [x, y] = freePoint(s)
-    const full = !f.layers.length
+    const ratio = file.width / file.height
+    const fit = Math.min(w, h * ratio)
+    // A narrow logo centred on an empty card could sit entirely underneath the capsules.
+    const full = !f.layers.length && count === 1 && fit / ratio >= h * 0.7
+    const areaHeight = Math.min(h * 0.35, y * 1.4)
     return {
       type: 'image',
       id: crypto.randomUUID(),
       file: file.name,
       page: file.page,
       angle: 0,
-      x,
+      x: count === 1 ? x : ((index + 0.5) * w) / count,
       y: full ? h / 2 : y,
-      size: full
-        ? Math.min(w, (h * file.width) / file.height)
-        : Math.min(w * 0.4, (h * 0.35 * file.width) / file.height),
+      size: full ? fit : Math.min(w * 0.4, (w * 0.8) / count, areaHeight * ratio),
     }
   }
-  async function load(file) {
-    if (!file || busy) return
+  async function load(list) {
+    const incoming = Array.from(list)
+    if (!incoming.length || busy) return
+    if (d.files.length + incoming.length > 3)
+      return fail(
+        l(
+          'Choose up to three files in total. Remove a file to make space.',
+          '文件总数不能超过 3 份，请减少选择或移除已有文件。',
+        ),
+      )
+    const names = [...d.files, ...incoming].map((a) => a.name)
+    if (new Set(names).size !== names.length)
+      return fail(
+        l(
+          'File names must be unique. Reuse a file below or rename the new one.',
+          '文件名重复，请使用下方已有文件或为新文件重命名。',
+        ),
+      )
+    if (
+      incoming.some(
+        (a) =>
+          !a.name.trim() ||
+          a.name.length > 255 ||
+          /[\\/:\x00-\x1f]/.test(a.name) ||
+          ['.', '..'].includes(a.name),
+      )
+    )
+      return fail(l('Use a shorter, valid file name.', '请修改文件名并确保长度不超过 255 个字符。'))
     markBusy(true)
     fail('')
     try {
-      if (d.files.length >= 3) throw Error(l('Remove a file to add another.', '请先移除一份文件。'))
-      if (d.files.some((a) => a.name === file.name))
-        throw Error(
-          l(
-            'This filename exists. Reuse it below or rename your file.',
-            '此文件名已存在，请直接使用已有文件或重命名。',
-          ),
-        )
-      const art = await readArtwork(file)
-      add(useFile(art), { files: [...d.files, art] })
+      const files = []
+      for (const source of incoming) files.push(await readArtwork(source))
+      add(
+        files.map((art, index) => imageLayer(art, index, files.length)),
+        { files: [...d.files, ...files] },
+      )
     } catch (e) {
       fail(l(e.message, '上传失败，请检查文件名、格式与大小，PDF 请先解密。'))
     } finally {
@@ -489,10 +648,21 @@ function Uploads({ s }) {
     }
   }
   function deleteFile(a) {
+    fail('')
     commit({
       files: d.files.filter((b) => b !== a),
       faces: d.faces.map((face) => ({ ...face, layers: face.layers.filter((b) => b.file !== a.name) })),
     })
+  }
+  function fillBackground() {
+    const background = {
+      ...sel,
+      x: w / 2,
+      y: h / 2,
+      angle: 0,
+      size: Math.max(w, (h * view.width) / view.height),
+    }
+    patch({ layers: [background, ...f.layers.filter((layer) => layer !== sel)] })
   }
   return (
     <>
@@ -501,9 +671,10 @@ function Uploads({ s }) {
         style={{ display: 'none' }}
         hidden
         ref={input}
-        accept=".jpg,.jpeg,.png,.pdf"
+        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+        multiple
         onChange={(e) => {
-          load(e.target.files[0])
+          load(e.target.files)
           e.target.value = ''
         }}
       />
@@ -518,17 +689,23 @@ function Uploads({ s }) {
       </div>
       <button
         className="drop"
+        aria-label={l('Choose files', '选择文件')}
+        type="button"
         disabled={busy}
         onClick={() => input.current.click()}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault()
-          load(e.dataTransfer.files[0])
+          load(e.dataTransfer.files)
         }}
       >
-        {busy ? <CircleNotch size={28} className="spin" /> : <UploadSimple size={28} />}
-        <b>{busy ? l('Preparing preview…', '正在生成预览…') : l('Upload artwork', '上传设计稿')}</b>
-        <small>{l('Drop or choose a file', '拖放或选择文件')}</small>
+        <span className="panel-btn solid">
+          {busy ? <CircleNotch className="spin" /> : <UploadSimple />}
+          {busy ? l('Preparing preview…', '正在生成预览…') : l('Choose files', '选择文件')}
+        </span>
+        <small>
+          {l('Or drop files here to add them to this side', '也可以拖放文件到此处，添加到当前面')}
+        </small>
         <small>
           {l('PNG, JPG or PDF · 12 MB each · 3 files', 'PNG、JPG 或 PDF · 每份 12 MB · 最多 3 份')}
         </small>
@@ -536,7 +713,7 @@ function Uploads({ s }) {
       {error && <p role="alert">{error}</p>}
       {d.files.map((a) => (
         <div key={a.name} className="upload-row">
-          <button disabled={busy} onClick={() => add(useFile(a))}>
+          <button disabled={busy} onClick={() => add(imageLayer(a))}>
             <img src={a.src} alt="" />
             <span>{a.name}</span>
             <Plus />
@@ -551,7 +728,7 @@ function Uploads({ s }) {
         </div>
       ))}
       {file && (
-        <>
+        <fieldset disabled={busy} className="image-tools">
           {resolution && (
             <div className="image-resolution" data-low={resolution.low} role="status">
               {resolution.unknown ? (
@@ -597,8 +774,12 @@ function Uploads({ s }) {
               </button>
             ))}
           </div>
+          <button className="panel-btn image-background" onClick={fillBackground}>
+            <ImageSquare />
+            {l('Use as background', '设为背景图')}
+          </button>
           <Transform s={s} />
-        </>
+        </fieldset>
       )}
       <p>
         {l(
@@ -624,6 +805,11 @@ export default function Panels({ s }) {
     case 'background':
       return <Background s={s} />
     case 'layers':
-      return <Layers s={s} />
+      return (
+        <>
+          <Layers s={s} />
+          <BackgroundLink {...s} />
+        </>
+      )
   }
 }
