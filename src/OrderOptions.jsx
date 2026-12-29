@@ -21,7 +21,7 @@ export function OrderOptions({ d, l, commit }) {
       </div>
       <label className="field">
         <span>
-          {l('Quantity', '数量')} · {gift ? l('boxes', '盒') : l('strips', '条')}
+          {l('Order quantity', '订购数量')} · {gift ? l('boxes', '盒') : l('strips', '条')}
         </span>
         <input
           type="number"

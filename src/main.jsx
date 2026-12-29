@@ -23,14 +23,14 @@ import '@fontsource-variable/newsreader/standard.css'
 import '@fontsource-variable/newsreader/standard-italic.css'
 import './style.css'
 import { products, productIds, templates, makeDesign, fmt, price, flavours } from './data'
-import { quantities } from './commerce'
+import { quantities, validQty } from './commerce'
 import { PublicCatalog, standard, VariantFields, useCatalog } from './PublicCatalog'
 import { Artwork } from './Artwork'
 import { CustomerProvider, useCustomer, orderAsset } from './customer/session'
 import Account from './customer/Account'
 import { listDrafts, deleteDraft, getDraft, saveDraft } from './storage'
 import Studio from './Studio'
-import { Packaging, QuickQuote } from './Catalogue'
+import { Packaging, QuickQuote, planFor } from './Catalogue'
 import { Modal, IconButton, Logo } from './ui'
 const slugs = ['packaging', 'templates', 'how', 'pricing', 'faq']
 function Header({ l, cn, toggle, open, openQuote }) {
@@ -402,14 +402,21 @@ function Faq({ l }) {
     </section>
   )
 }
-function Home({ l, cn, toggle, start, open, quantity, setQuantity }) {
+function Home({ l, cn, toggle, start, open, plans, setPlans }) {
   const [quote, setQuote] = useState(null)
-  const openQuote = (product = 'tent', count = quantity) =>
-    setQuote({ product, quantity: count, ...standard })
+  const openQuote = (product = 'tent') => setQuote(planFor(product, plans))
+  function commit(changes) {
+    const next = { ...quote, ...changes }
+    setQuote(next)
+    // A partially typed count stays in the form until it is a valid order quantity.
+    if (validQty(next.quantity)) setPlans((prev) => ({ ...prev, [next.product]: next }))
+  }
   return (
     <>
       <Header {...{ l, cn, toggle, openQuote, open }} />
-      {quote && <QuickQuote initial={quote} close={() => setQuote(null)} {...{ l, start }} />}
+      {quote && (
+        <QuickQuote options={quote} close={() => setQuote(null)} {...{ l, start, commit, openQuote }} />
+      )}
       <main>
         <section className="hero">
           <div className="hero-visual">
@@ -458,7 +465,7 @@ function Home({ l, cn, toggle, start, open, quantity, setQuantity }) {
             </div>
           </div>
         </section>
-        <Packaging {...{ l, quantity, setQuantity, openQuote }} />
+        <Packaging {...{ l, plans, openQuote }} />
         <Library {...{ l, start }} />
         <Process {...{ l, start }} />
         <Pricing {...{ l, start }} />
@@ -562,7 +569,7 @@ function App() {
       return false
     }
   })
-  const [quantity, setQuantity] = useState(2000)
+  const [plans, setPlans] = useState({})
   const [drafts, show] = useState(false)
   const [session, open] = useState(null)
   const l = (en, zh) => (cn ? zh : en)
@@ -652,10 +659,17 @@ function App() {
       '#studio',
     )
   }
-  function start(id = 'tent', index = products[id].template, tab = 'product', qty, paper = 300, variant) {
+  function start(
+    id = 'tent',
+    index = products[id].template,
+    tab = 'product',
+    qty,
+    paper,
+    variant = plans[id],
+  ) {
     const d = makeDesign(id, index, tab === 'uploads')
-    d.paper = paper
-    if (qty) d.quantity = qty
+    d.paper = paper ?? variant?.paper ?? d.paper
+    d.quantity = qty ?? variant?.quantity ?? d.quantity
     if (variant) {
       d.flavour = variant.flavour
       d.colour = variant.colour
@@ -705,7 +719,7 @@ function App() {
     />
   ) : (
     <div id="top">
-      <Home {...{ cn, l, start, quantity, setQuantity, toggle: setCn, open: () => show(true) }} />
+      <Home {...{ cn, l, start, plans, setPlans, toggle: setCn, open: () => show(true) }} />
       {drafts && !loading && (
         <Drafts key={owner || 'guest'} {...{ l, close: () => show(false), start, resume }} />
       )}

@@ -1,47 +1,38 @@
-import { useState } from 'react'
 import { ArrowUpRight, ArrowRight, UploadSimple } from '@phosphor-icons/react'
-import { fmt, price, products, productIds, faceLabels } from './data'
-import { presets } from './commerce'
+import { fmt, price, products, productIds, faceLabels, defaultQuantity } from './data'
 import { standard, VariantFields, useCatalog } from './PublicCatalog'
 import { GuideLink } from './PrintGuide'
 import { OrderOptions } from './OrderOptions'
 import { Modal } from './ui'
 import './catalogue.css'
 
-// Compare the same order quantity across formats. Boxes and strips have different unit sizes.
+export function planFor(product, plans) {
+  return plans[product] ?? { product, quantity: defaultQuantity(product), ...standard }
+}
 
-export function Packaging({ l, quantity, setQuantity, openQuote }) {
+export function Packaging({ l, plans, openQuote }) {
   const catalog = useCatalog()
   return (
     <section className="wrap section packaging" id="packaging">
       <div className="section-head">
         <h2>{l('Choose your packaging', '选择包装款式')}</h2>
-        <div
-          className="compare-qty"
-          role="group"
-          aria-label={l('Compare unit prices by quantity', '按订量比较单价')}
-        >
-          <span>{l('Order quantity', '订购数量')}</span>
-          <div>
-            {presets.map((q) => (
-              <button key={q} aria-pressed={q === quantity} onClick={() => setQuantity(q)}>
-                {fmt(q)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <a href="#pricing" className="more">
+          {l('Full pricing', '完整价格表')} <ArrowRight />
+        </a>
       </div>
       <div className="product-row">
         {productIds.map((id) => {
           const p = products[id]
-          const rate = price({ product: id, quantity, ...standard }, catalog, l)
+          const plan = planFor(id, plans)
+          const rate = price(plan, catalog, l)
+          const units = id === 'gift' ? l('boxes', '盒') : l('strips', '条')
           const each = id === 'gift' ? l('per box', '每盒') : l('per strip', '每条')
           return (
             <button
               key={id}
               className={'product product-' + id}
               aria-haspopup="dialog"
-              onClick={() => openQuote(id, quantity)}
+              onClick={() => openQuote(id)}
             >
               <div className="product-img">
                 <img src={'/images/' + p.image + '.jpg'} alt="" loading="lazy" />
@@ -53,33 +44,25 @@ export function Packaging({ l, quantity, setQuantity, openQuote }) {
               <span>{l(...p.desc)}</span>
               <small>{p.size} mm</small>
               <div className="product-rate">
+                {(plans[id] || rate.row) && (
+                  <span className="plan-spec">
+                    {fmt(plan.quantity)} {units} · {plan.paper} {l('gsm', '克卡纸')}
+                  </span>
+                )}
                 <b>{rate.unit}</b> {rate.row && each}
               </div>
             </button>
           )
         })}
       </div>
-      <div className="rate-caption">
-        <p aria-live="polite">
-          {l(
-            `For ${fmt(quantity)} strips or boxes with Jasmine Green Tea, white capsules and 300 gsm card. Select a format to change the options.`,
-            `按 ${fmt(quantity)} 条或盒、茉莉绿茶、白色胶囊和 300 克卡纸对比。选择款式可更换配置。`,
-          )}
-        </p>
-        <a href="#pricing" className="more">
-          {l('Full pricing', '完整价格表')} <ArrowRight />
-        </a>
-      </div>
     </section>
   )
 }
 
-export function QuickQuote({ initial, l, start, close }) {
-  const [options, setOptions] = useState(initial)
+export function QuickQuote({ options, commit, openQuote, l, start, close }) {
   const { product, quantity, paper } = options
   const item = products[product]
   const estimate = price(options, useCatalog(), l)
-  const commit = (changes) => setOptions((current) => ({ ...current, ...changes }))
   const proceed = (tab) => start(product, undefined, tab, quantity, paper, options)
   return (
     <Modal wide title={l('Quick estimate', '快速估价')} close={close}>
@@ -95,7 +78,7 @@ export function QuickQuote({ initial, l, start, close }) {
                 key={id}
                 className={'product-' + id}
                 aria-pressed={product === id}
-                onClick={() => commit({ product: id })}
+                onClick={() => openQuote(id)}
               >
                 <img src={'/images/' + products[id].image + '.jpg'} alt="" />
                 {l(...products[id].title)}

@@ -61,6 +61,7 @@ export const products = {
   },
 }
 export const productIds = Object.keys(products)
+export const defaultQuantity = (product) => (product === 'gift' ? 1000 : 2000)
 export const motifs = ['none', 'coast', 'grove', 'waves', 'alpine', 'sun', 'bloom', 'lines', 'frame']
 export const templates = [
   {
@@ -270,7 +271,7 @@ export function makeDesign(product = 'tent', index = products[product].template,
     product,
     template: blank ? null : index,
     paper: 300,
-    quantity: product === 'gift' ? 1000 : 2000,
+    quantity: defaultQuantity(product),
     flavour: 'jasmine',
     colour: t.colour,
     faces,
