@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
   ArrowUpRight,
-  ArrowLeft,
+  Calculator,
   ArrowUp,
   UploadSimple,
   FolderOpen,
@@ -25,9 +25,10 @@ import { products, productIds, templates, makeDesign, tiers, fmt, range, flavour
 import { Artwork } from './Artwork'
 import { listDrafts, deleteDraft, getDraft } from './storage'
 import Studio from './Studio'
+import { Packaging, QuickQuote } from './Catalogue'
 import { Modal, IconButton, Logo } from './ui'
 const slugs = ['packaging', 'templates', 'how', 'pricing', 'faq']
-function Header({ l, cn, toggle, open, start }) {
+function Header({ l, cn, toggle, open, openQuote }) {
   const [menu, setMenu] = useState('')
   const ref = useRef(null)
   useEffect(() => {
@@ -74,9 +75,11 @@ function Header({ l, cn, toggle, open, start }) {
                     {productIds.map((id) => (
                       <button
                         key={id}
+                        className={'product-' + id}
+                        aria-haspopup="dialog"
                         onClick={() => {
                           setMenu('')
-                          start(id)
+                          openQuote(id)
                         }}
                       >
                         <img src={'/images/' + products[id].image + '.jpg'} alt="" />
@@ -99,6 +102,17 @@ function Header({ l, cn, toggle, open, start }) {
               </a>
             ),
           )}
+          <button
+            className="mobile-estimate"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setMenu('')
+              openQuote()
+            }}
+          >
+            <Calculator size={20} />
+            {l('Quick estimate', '快速估价')}
+          </button>
         </nav>
         <div className="nav-actions">
           <div className="lang">
@@ -136,6 +150,17 @@ function Header({ l, cn, toggle, open, start }) {
             <span>{l('My designs', '我的设计')}</span>
           </button>
           <button
+            className="quick-estimate"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setMenu('')
+              openQuote()
+            }}
+          >
+            <Calculator size={19} />
+            {l('Quick estimate', '快速估价')}
+          </button>
+          <button
             className="hamburger"
             aria-expanded={menu === 'nav'}
             aria-label={l('Menu', '菜单')}
@@ -146,52 +171,6 @@ function Header({ l, cn, toggle, open, start }) {
         </div>
       </div>
     </header>
-  )
-}
-function Packaging({ l, start }) {
-  const [index, set] = useState(0)
-  const ids = Array.from({ length: productIds.length }, (_, i) => productIds[(i + index) % productIds.length])
-  const swipe = useRef()
-  const move = (dir) => set((index + dir + ids.length) % ids.length)
-  return (
-    <section className="wrap section packaging" id="packaging">
-      <div className="section-head">
-        <h2>{l('Choose your packaging', '选择包装款式')}</h2>
-        <div className="slide-nav">
-          <IconButton label={l('Previous format', '上一款包装')} action={() => move(-1)}>
-            <ArrowLeft />
-          </IconButton>
-          <IconButton label={l('Next format', '下一款包装')} action={() => move(1)}>
-            <ArrowRight />
-          </IconButton>
-        </div>
-      </div>
-      <div
-        className="product-row"
-        onTouchStart={(e) => (swipe.current = e.touches[0].clientX)}
-        onTouchEnd={(e) => {
-          const diff = e.changedTouches[0].clientX - swipe.current
-          if (Math.abs(diff) > 48) move(diff > 0 ? -1 : 1)
-        }}
-      >
-        {ids.map((id) => {
-          const p = products[id]
-          return (
-            <button key={id} className={'product product-' + id} onClick={() => start(id)}>
-              <div className="product-img">
-                <img src={'/images/' + p.image + '.jpg'} loading="lazy" alt="" />
-              </div>
-              <div className="product-name">
-                {l(...p.title)}
-                <ArrowUpRight size={20} />
-              </div>
-              <span>{l(...p.desc)}</span>
-              <small>{p.size} mm</small>
-            </button>
-          )
-        })}
-      </div>
-    </section>
   )
 }
 function Library({ l, start }) {
@@ -412,10 +391,13 @@ function Faq({ l }) {
     </section>
   )
 }
-function Home({ l, cn, toggle, start, open }) {
+function Home({ l, cn, toggle, start, open, quantity, setQuantity }) {
+  const [quote, setQuote] = useState(null)
+  const openQuote = (product = 'tent', count = quantity) => setQuote({ product, quantity: count, paper: 300 })
   return (
     <>
-      <Header {...{ l, cn, toggle, start, open }} />
+      <Header {...{ l, cn, toggle, openQuote, open }} />
+      {quote && <QuickQuote initial={quote} close={() => setQuote(null)} {...{ l, start }} />}
       <main>
         <section className="hero">
           <div className="hero-visual">
@@ -427,11 +409,11 @@ function Home({ l, cn, toggle, start, open }) {
               )}
               fetchPriority="high"
             />
-            <button className="hero-tag" onClick={() => start('tent', 0, 'text')}>
+            <button className="hero-tag" aria-haspopup="dialog" onClick={() => openQuote('tent')}>
               <span>
-                <Plus weight="bold" size={15} />
+                <Calculator size={16} />
               </span>
-              {l('Tent card', '桌立卡')}
+              {l('Price this tent card', '桌立卡估价')}
             </button>
           </div>
           <div className="wrap hero-wrap">
@@ -464,7 +446,7 @@ function Home({ l, cn, toggle, start, open }) {
             </div>
           </div>
         </section>
-        <Packaging {...{ l, start }} />
+        <Packaging {...{ l, quantity, setQuantity, openQuote }} />
         <Library {...{ l, start }} />
         <Process {...{ l, start }} />
         <Pricing {...{ l, start }} />
@@ -561,6 +543,7 @@ function App() {
       return false
     }
   })
+  const [quantity, setQuantity] = useState(2000)
   const [drafts, show] = useState(false)
   const [session, open] = useState(null)
   const l = (en, zh) => (cn ? zh : en)
@@ -601,7 +584,13 @@ function App() {
       else if (!state.resumed) {
         const d = makeDesign(state.product, state.template ?? 0, state.template === null)
         open({
-          design: { ...d, id: state.studio, quantity: state.quantity, flavour: state.flavour ?? d.flavour },
+          design: {
+            ...d,
+            id: state.studio,
+            paper: state.paper ?? d.paper,
+            quantity: state.quantity,
+            flavour: state.flavour ?? d.flavour,
+          },
           tab: state.tab,
         })
       } else history.replaceState(null, '', location.pathname)
@@ -619,6 +608,7 @@ function App() {
         product: design.product,
         template: design.template,
         quantity: design.quantity,
+        paper: design.paper,
         flavour: design.flavour,
         resumed: !!design.updatedAt,
         tab,
@@ -627,8 +617,9 @@ function App() {
       '#studio',
     )
   }
-  function start(id = 'tent', index = products[id].template, tab = 'product', qty) {
+  function start(id = 'tent', index = products[id].template, tab = 'product', qty, paper = 300) {
     const d = makeDesign(id, index, tab === 'uploads')
+    d.paper = paper
     if (qty) {
       d.quantity = qty
       if (qty === 1000) d.flavour = 'mix'
@@ -647,7 +638,7 @@ function App() {
     />
   ) : (
     <div id="top">
-      <Home {...{ cn, l, start, toggle: setCn, open: () => show(true) }} />
+      <Home {...{ cn, l, start, quantity, setQuantity, toggle: setCn, open: () => show(true) }} />
       {drafts && <Drafts {...{ l, close: () => show(false), start, resume }} />}
     </div>
   )

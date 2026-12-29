@@ -23,6 +23,9 @@ export function panelGeometry(product, face) {
   return { w, h, top, radius, holes, slot, pocket }
 }
 
+// Include a 1 mm clearance around the 90 × 40 mm strip.
+export const stripReserve = ([x, y]) => [x - 1, y - 1, 92, 42]
+
 export function textRisk(design, face, box) {
   if (box.type !== 'text' || !box.text.trim()) return false
   if (box.compressed) return true
@@ -53,5 +56,5 @@ export function textRisk(design, face, box) {
   const overlaps = ([x, y, width, height]) =>
     Math.min(...xs) < x + width && Math.max(...xs) > x && Math.min(...ys) < y + height && Math.max(...ys) > y
   if (holes.some(overlaps) || (pocket && overlaps(pocket))) return true
-  return !!slot && overlaps([slot[0] - 1, slot[1] - 1, 92, 42])
+  return !!slot && overlaps(stripReserve(slot))
 }

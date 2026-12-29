@@ -40,6 +40,7 @@ export function Modal({ title, children, close, wide = false }) {
         if (e.target === e.currentTarget && close) close()
       }}
       onCancel={(e) => {
+        e.stopPropagation()
         e.preventDefault()
         close?.()
       }}

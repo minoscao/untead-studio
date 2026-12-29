@@ -128,7 +128,7 @@ export default function Studio({ initial, initialTab, close, l, cn, toggle }) {
   }
   useEffect(() => {
     const key = (e) => {
-      if (modal || busy) return
+      if (modal || busy || e.target.closest?.('dialog')) return
       const edit = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)
       const cmd = e.ctrlKey || e.metaKey
       if (cmd && e.key.toLowerCase() === 's') {

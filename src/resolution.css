@@ -1,0 +1,43 @@
+.upload-face,
+.image-resolution > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.upload-face {
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.upload-face span {
+  display: block;
+  color: var(--muted);
+}
+.upload-face + .drop {
+  padding-block: 20px;
+}
+.image-resolution {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--green);
+  background: var(--faint);
+}
+.image-resolution[data-low='true'] {
+  color: #784a21;
+  background: #fcf2df;
+}
+.image-resolution[data-low='true'] > div {
+  margin-bottom: 4px;
+}
+@media (max-width: 800px) {
+  .upload-face + .drop {
+    padding-block: 12px;
+    row-gap: 4px;
+  }
+}

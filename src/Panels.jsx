@@ -1,6 +1,5 @@
 import { useMemo, useState, useRef } from 'react'
 import {
-  Check,
   Plus,
   Trash,
   Copy,
@@ -25,20 +24,21 @@ import {
   flavours,
   products,
   productIds,
-  tiers,
-  price,
-  fmt,
   templates,
   makeDesign,
   panelSize,
+  faceLabels,
   maxSize,
   designCentre,
-  quoteNote,
   typeLayer,
 } from './data'
 import { Artwork, fonts, imageView } from './Artwork'
+import { OrderOptions } from './OrderOptions'
 import { IconButton } from './ui'
 import { readArtwork, changePage } from './storage'
+import { GuideLink } from './PrintGuide.jsx'
+import { imageResolution, targetPpi } from './resolution'
+import './resolution.css'
 
 const palette = [
   '#fffdf7',
@@ -95,16 +95,19 @@ function Swatches({ label, ink, onChange, l }) {
     </div>
   )
 }
-function Product({ d, l, commit, chooseProduct }) {
+function Product({ d, i, l, commit, chooseProduct }) {
   const gift = d.product === 'gift',
-    p = products[d.product],
-    est = price(d),
-    note = quoteNote(d, l)
+    p = products[d.product]
   return (
     <>
       <div className="format-grid">
         {productIds.map((id) => (
-          <button key={id} aria-pressed={d.product === id} onClick={() => chooseProduct(id)}>
+          <button
+            key={id}
+            className={'product-' + id}
+            aria-pressed={d.product === id}
+            onClick={() => chooseProduct(id)}
+          >
             <img src={'/images/' + products[id].image + '.jpg'} alt="" />
             {l(...products[id].title)}
           </button>
@@ -123,51 +126,9 @@ function Product({ d, l, commit, chooseProduct }) {
           {l('Tea strip', '胶囊条')}
           <b>90 × 40 × 10.6 mm</b>
         </div>
+        <GuideLink product={d.product} face={i} l={l} compact />
       </div>
-      <div className="field">
-        <span>{l('Fine-textured card', '细纹卡纸')}</span>
-        <div className="choice">
-          {[300, 400].map((n) => (
-            <button key={n} aria-pressed={d.paper === n} onClick={() => commit({ paper: n })}>
-              {n} gsm {d.paper === n && <Check size={14} />}
-            </button>
-          ))}
-        </div>
-      </div>
-      <label className="field">
-        <span>
-          {l('Quantity', '数量')} · {gift ? l('boxes', '盒') : l('strips', '条')}
-        </span>
-        <input
-          type="number"
-          min="1000"
-          max="1000000"
-          step="1"
-          inputMode="numeric"
-          value={d.quantity}
-          onChange={(e) => commit({ quantity: e.target.value === '' ? '' : Number(e.target.value) })}
-        />
-      </label>
-      <div className="qty-row">
-        {tiers[p.tier].map(([n]) => (
-          <button aria-pressed={d.quantity === n} key={n} onClick={() => commit({ quantity: n })}>
-            {n / 1000}k
-          </button>
-        ))}
-      </div>
-      {!est ? (
-        <p role="alert">
-          {l('Enter 1,000–1,000,000 whole units.', '请输入 1,000 到 1,000,000 之间的整数。')}
-        </p>
-      ) : (
-        <>
-          <p>
-            {fmt(d.quantity * (gift ? 15 : 3))} {l('cups', '杯')} · {est.unit}{' '}
-            {gift ? l('per box', '每盒') : l('per strip', '每条')}
-          </p>
-          {note && <p className="notice">{note}</p>}
-        </>
-      )}
+      <OrderOptions {...{ d, l, commit }} />
       <label className="field">
         <span>{l('Tea flavour', '茶味')}</span>
         <select value={d.flavour} onChange={(e) => commit({ flavour: e.target.value })}>
@@ -461,6 +422,7 @@ function Uploads({ s }) {
   const [error, fail] = useState('')
   const file = d.files.find((a) => a.name === sel?.file)
   const view = imageView(file, sel?.page)
+  const resolution = imageResolution(file, sel?.size)
   const [w, h] = panelSize(d.product, i)
   function useFile(file) {
     const [x, y] = freePoint(s)
@@ -545,6 +507,15 @@ function Uploads({ s }) {
           e.target.value = ''
         }}
       />
+      <div className="upload-face">
+        <div>
+          <strong>{faceLabels(d.product, l)[i]}</strong>
+          <span>
+            {w} × {h} mm
+          </span>
+        </div>
+        <GuideLink product={d.product} face={i} l={l} compact />
+      </div>
       <button
         className="drop"
         disabled={busy}
@@ -581,6 +552,27 @@ function Uploads({ s }) {
       ))}
       {file && (
         <>
+          {resolution && (
+            <div className="image-resolution" data-low={resolution.low} role="status">
+              {resolution.unknown ? (
+                l('Check the original image size before printing.', '请在印前核对这张图片的原始尺寸。')
+              ) : (
+                <>
+                  <div>
+                    <span>
+                      {resolution.width} × {resolution.height} px
+                    </span>
+                    <strong>{resolution.ppi || '<1'} ppi</strong>
+                  </div>
+                  {resolution.low &&
+                    l(
+                      `For ${targetPpi} ppi, reduce the print size or use an original at least ${resolution.targetWidth} px wide.`,
+                      `建议缩小图片，或使用宽度至少 ${resolution.targetWidth} 像素的原图，达到 ${targetPpi} ppi。`,
+                    )}
+                </>
+              )}
+            </div>
+          )}
           {file.pages > 1 && (
             <label className="field">
               <span>{l('PDF page for this layer', '此图层的 PDF 页码')}</span>

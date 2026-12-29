@@ -3,11 +3,14 @@ import { ArrowRight, CircleNotch, DownloadSimple } from '@phosphor-icons/react'
 import { products, price, fmt, faceLabels, colours, flavours, quoteNote } from './data'
 import { Artwork, riskFaces, proof } from './Artwork'
 import { Modal } from './ui'
+import { resolutionWarnings, targetPpi } from './resolution'
 export default function Preview({ d, l, close, order }) {
   const [side, setSide] = useState(0)
   const [saving, wait] = useState(false)
   const [error, fail] = useState('')
   const labels = faceLabels(d.product, l)
+  const { low, unknown } = resolutionWarnings(d)
+  const sides = (indices) => indices.map((n) => labels[n]).join(l(', ', '、'))
   const [risks, setRisks] = useState(null)
   const note = quoteNote(d, l)
   useEffect(() => {
@@ -85,8 +88,24 @@ export default function Preview({ d, l, close, order }) {
           {risks?.length > 0 && (
             <p className="notice" role="alert">
               {l('Check text contrast, fit and placement on ', '请检查')}
-              {risks.map((n) => labels[n]).join(l(', ', '、'))}
+              {sides(risks)}
               {l('.', '的文字颜色、宽度和遮挡情况。')}
+            </p>
+          )}
+          {low.length > 0 && (
+            <p className="notice" role="alert">
+              {l(
+                `Images on ${sides(low)} are below ${targetPpi} ppi. Reduce their size or use higher-resolution originals.`,
+                `${sides(low)}有图片低于 ${targetPpi} ppi。建议缩小图片或换用更高像素的原图。`,
+              )}
+            </p>
+          )}
+          {unknown.length > 0 && (
+            <p className="notice">
+              {l(
+                `Check the original image size on ${sides(unknown)} before printing.`,
+                `请在印前核对${sides(unknown)}的原图尺寸。`,
+              )}
             </p>
           )}
           {error && <p role="alert">{error}</p>}

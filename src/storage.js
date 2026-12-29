@@ -85,14 +85,15 @@ async function renderImage(data) {
     await image.decode()
     const { naturalWidth: w, naturalHeight: h } = image
     if (!w || !h) throw new Error()
+    const original = { originalWidth: w, originalHeight: h }
     const scale = maxEdge / Math.max(w, h)
-    if (scale >= 1) return { src: data, width: w, height: h }
+    if (scale >= 1) return { src: data, width: w, height: h, ...original }
     const canvas = makeCanvas(w * scale, h * scale)
     const { width, height } = canvas
     const ctx = canvas.getContext('2d')
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(image, 0, 0, width, height)
-    return { src: canvas.toDataURL('image/webp', 0.96), width, height }
+    return { src: canvas.toDataURL('image/webp', 0.96), width, height, ...original }
   } catch {
     throw new Error('This image could not be opened. Export it again as a PNG or JPEG and retry.')
   }
