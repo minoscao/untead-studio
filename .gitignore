@@ -8,3 +8,6 @@ orders/
 !.env.example
 *.zip
 __pycache__/
+dist-worker/
+.wrangler/
+.dev.vars*

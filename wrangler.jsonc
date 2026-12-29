@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "untead-studio",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "pnpm run build:cloudflare" },
+  "assets": { "directory": "./dist-worker" },
+  "routes": [{ "pattern": "print.mia-dynamic.com", "custom_domain": true }],
+  "kv_namespaces": [{ "binding": "ORDERS" }],
+  "durable_objects": {
+    "bindings": [{ "name": "SUBMISSIONS", "class_name": "Submission" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Submission"] }],
+  "ratelimits": [
+    { "name": "ORDER_LIMITER", "namespace_id": "239781", "simple": { "limit": 8, "period": 60 } }
+  ]
+}

@@ -14,9 +14,13 @@ const originalOrder = (await readFile(new URL('../src/order.js', import.meta.url
   "'./data.js'",
   "'" + dataUrl + "'",
 )
-const originalServer = (await readFile(new URL('../server.mjs', import.meta.url), 'utf8'))
-  .replace("'./src/data.js'", "'" + dataUrl + "'")
-  .replace("'./src/order.js'", "'./order.mjs'")
+const originalParser = (await readFile(new URL('../server/order.mjs', import.meta.url), 'utf8'))
+  .replace("'../src/data.js'", "'" + dataUrl + "'")
+  .replace("'../src/order.js'", "'./order.mjs'")
+const server = (await readFile(new URL('../server.mjs', import.meta.url), 'utf8')).replace(
+  "'./server/order.mjs'",
+  "'./parser.mjs'",
+)
 const contact = { name: 'Test', email: 'test@example.org', postcode: '3000' }
 const png =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO1NnGQAAAAASUVORK5CYII='
@@ -36,9 +40,10 @@ async function run(t, marker, replacement) {
   t.after(() => rm(dir, { recursive: true, force: true }))
   const change = (source) => (marker ? source.replace(marker, replacement) : source)
   const order = change(originalOrder),
-    server = change(originalServer)
-  if (marker) assert.equal(Number(order !== originalOrder) + Number(server !== originalServer), 1)
+    parser = change(originalParser)
+  if (marker) assert.equal(Number(order !== originalOrder) + Number(parser !== originalParser), 1)
   await writeFile(join(dir, 'order.mjs'), order)
+  await writeFile(join(dir, 'parser.mjs'), parser)
   await writeFile(join(dir, 'server.mjs'), server)
   const { orderPayload } = await import(pathToFileURL(join(dir, 'order.mjs')))
   const { createOrderServer } = await import(pathToFileURL(join(dir, 'server.mjs')))
@@ -69,6 +74,10 @@ async function run(t, marker, replacement) {
     wrongPage.design.faces[0].layers.at(-1).page = 2
     const invalid = [missing, extra, wrongName, wrongPage]
     const mismatched = (await Promise.all(invalid.map(post))).filter((r) => r.ok).length
+    const large = valid()
+    large.design.faces = structuredClone(large.design.faces)
+    large.design.faces[0].layers.push({ type: 'text', text: '茶'.repeat(350_000) })
+    const multibyteStatus = (await post(large)).status
     let acceptedStale = 0,
       correct = 0
     for (const product of productIds) {
@@ -87,7 +96,7 @@ async function run(t, marker, replacement) {
       )
         correct++
     }
-    return { submitted, firstStatus, mismatched, acceptedStale, correct }
+    return { submitted, firstStatus, mismatched, multibyteStatus, acceptedStale, correct }
   } finally {
     app.close()
     await once(app, 'close')
@@ -96,7 +105,14 @@ async function run(t, marker, replacement) {
 
 test('order processing, one mechanism removed per comparison', async (t) => {
   const control = await run(t)
-  assert.deepEqual(control, { submitted: 1, firstStatus: 201, mismatched: 0, acceptedStale: 0, correct: 6 })
+  assert.deepEqual(control, {
+    submitted: 1,
+    firstStatus: 201,
+    mismatched: 0,
+    multibyteStatus: 413,
+    acceptedStale: 0,
+    correct: 6,
+  })
   const results = { control }
   for (const [name, marker, replacement, diff] of [
     [
@@ -106,6 +122,12 @@ test('order processing, one mechanism removed per comparison', async (t) => {
       { submitted: 2, firstStatus: 400 },
     ],
     ['no attachment check', '  checkArtwork(design, originals)', '', { mismatched: 4 }],
+    [
+      'count code units',
+      "Buffer.byteLength(designJSON, 'utf8')",
+      'designJSON.length',
+      { multibyteStatus: 201 },
+    ],
     ['no estimate comparison', 'expected === facts.indicativeAUD.total', 'true', { acceptedStale: 6 }],
     ['no catalogue snapshot', 'design: { ...design, ...facts }', 'design', { correct: 0 }],
   ]) {

@@ -1,10 +1,26 @@
 import React, { useState } from 'react'
-import { ArrowRight, CheckCircle, CircleNotch, DownloadSimple, HardDrive } from '@phosphor-icons/react'
+import {
+  ArrowRight,
+  CheckCircle,
+  CircleNotch,
+  CloudArrowUp,
+  DownloadSimple,
+  HardDrive,
+} from '@phosphor-icons/react'
 import { Modal } from './ui'
 import { Artwork, proof } from './Artwork'
 import { products, flavours, colours, price, fmt, faceLabels, quoteNote } from './data'
 import { orderPayload, orderFiles } from './order'
 import './checkout.css'
+
+const online = import.meta.env.MODE === 'cloudflare'
+
+function confirmation(l) {
+  return l(
+    'We’ve saved your request for review. No email was sent, no payment was taken and production hasn’t started.',
+    '网站已收到并保存询价单，未发送邮件、收取款项或安排生产。',
+  )
+}
 
 // A lost response can outlive the dialog. Retain just the unconfirmed attempt for this
 // immutable design, without putting contact details in drafts or browser storage.
@@ -18,7 +34,9 @@ function localDate() {
 function savedSummary(receipt, rows, notes, l) {
   const { contact, id, createdAt } = receipt
   const text = [
-    l('untea’d · Local quote request', 'untea’d · 本地询价单'),
+    online
+      ? l('untea’d · Quote request', 'untea’d · 询价单')
+      : l('untea’d · Local quote request', 'untea’d · 本地询价单'),
     id,
     new Date(createdAt).toLocaleString(l('en-AU', 'zh-CN')),
     '',
@@ -36,10 +54,12 @@ function savedSummary(receipt, rows, notes, l) {
       .filter(([, v]) => v)
       .map(([key, value]) => `${key}    ${value}`),
     '',
-    l(
-      'Saved locally only. No email sent, payment collected or production scheduled.',
-      '仅保存在本机，未发送邮件、收取款项或安排生产。',
-    ),
+    online
+      ? confirmation(l)
+      : l(
+          'Saved locally only. No email sent, payment collected or production scheduled.',
+          '仅保存在本机，未发送邮件、收取款项或安排生产。',
+        ),
   ]
   return 'data:text/plain;charset=utf-8,' + encodeURIComponent('\uFEFF' + text.join('\r\n'))
 }
@@ -94,6 +114,10 @@ export default function Checkout({ d, l, close, finish }) {
         body: pending.body,
         signal: AbortSignal.timeout(60000),
       })
+      if (response.status === 429) {
+        setError(l('Too many requests. Wait a minute and try again.', '提交过于频繁，请稍等一分钟后重试。'))
+        return
+      }
       const result = await response.json()
       if (!response.ok || !result.id) {
         const messages = {
@@ -119,10 +143,15 @@ export default function Checkout({ d, l, close, finish }) {
       pendingRequests.delete(d)
     } catch {
       setError(
-        l(
-          'Could not confirm your request. Check that the local site is running and try again.',
-          '未能确认询价单是否已保存。请检查本地网站是否运行正常，并重试。',
-        ),
+        online
+          ? l(
+              'We couldn’t confirm your request. Check your connection and try again.',
+              '未能确认询价单是否已提交，请检查网络后重试。',
+            )
+          : l(
+              'Could not confirm your request. Check that the local site is running and try again.',
+              '未能确认询价单是否已保存。请检查本地网站是否运行正常，并重试。',
+            ),
       )
     } finally {
       setBusy(false)
@@ -147,26 +176,34 @@ export default function Checkout({ d, l, close, finish }) {
       [totalLabel, quote.total],
     ]
     return (
-      <Modal key="saved" title={l('Quote request saved', '询价单已保存')} close={finish}>
+      <Modal
+        key="saved"
+        title={
+          online ? l('Quote request received', '已收到询价单') : l('Quote request saved', '询价单已保存')
+        }
+        close={finish}
+      >
         <div className="checkout-success">
           <CheckCircle size={56} weight="light" />
           <div role="status">
-            <span>{l('Order number', '订单号')}</span>
+            <span>{online ? l('Request number', '询价单号') : l('Order number', '订单号')}</span>
             <strong>{receipt.id}</strong>
           </div>
           <p>
             {title} · {qty} · {quote.total}
           </p>
           <p>
-            {l(
-              'This trial order is stored on this computer only. No email was sent, no payment was taken and production has not started.',
-              '试用订单仅保存在本机，未发送邮件、收取款项或安排生产。',
-            )}
+            {online
+              ? confirmation(l)
+              : l(
+                  'This trial order is stored on this computer only. No email was sent, no payment was taken and production has not started.',
+                  '试用订单仅保存在本机，未发送邮件、收取款项或安排生产。',
+                )}
           </p>
           <div className="checkout-downloads">
             <a href={savedSummary(receipt, rows, conditions, l)} download={receipt.id + '.txt'}>
               <DownloadSimple size={18} />
-              {l('Order summary', '下载订单摘要')}
+              {online ? l('Request summary', '下载询价摘要') : l('Order summary', '下载订单摘要')}
             </a>
             <a href={receipt.preview} download={receipt.id + '.png'}>
               <DownloadSimple size={18} />
@@ -278,11 +315,16 @@ export default function Checkout({ d, l, close, finish }) {
             </label>
           </fieldset>
           <p className="checkout-local">
-            <HardDrive size={20} />
-            {l(
-              'Trial order. Your details and artwork are saved on this computer only. No email or payment will be sent.',
-              '本地试用订单。联系信息和设计稿仅保存在本机，不发送邮件，不收取费用。',
-            )}
+            {online ? <CloudArrowUp size={20} /> : <HardDrive size={20} />}
+            {online
+              ? l(
+                  'We’ll store your details, design, preview and any listed files in full to prepare your quote. Submitting won’t send an email, take payment or start production.',
+                  '网站将保存联系信息、设计、预览图和设计中用到的完整原稿，用于报价。提交不会发送邮件、收取费用或安排生产。',
+                )
+              : l(
+                  'Trial order. Your details and artwork are saved on this computer only. No email or payment will be sent.',
+                  '本地试用订单。联系信息和设计稿仅保存在本机，不发送邮件，不收取费用。',
+                )}
           </p>
           {error && <p role="alert">{error}</p>}
           <div className="checkout-actions">
@@ -292,12 +334,12 @@ export default function Checkout({ d, l, close, finish }) {
             <button type="submit" className="btn primary" disabled={busy || !quote}>
               {busy ? (
                 <>
-                  {l('Saving…', '保存中…')}
+                  {online ? l('Submitting…', '提交中…') : l('Saving…', '保存中…')}
                   <CircleNotch size={18} className="spin" />
                 </>
               ) : (
                 <>
-                  {l('Save quote request', '保存询价单')}
+                  {online ? l('Submit request', '提交询价单') : l('Save quote request', '保存询价单')}
                   <ArrowRight size={18} />
                 </>
               )}
