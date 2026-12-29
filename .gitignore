@@ -1,0 +1,10 @@
+node_modules/
+dist/
+tmp/
+orders/
+*.log
+.env
+.env.*
+!.env.example
+*.zip
+__pycache__/
